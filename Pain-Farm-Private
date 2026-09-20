@@ -18,1338 +18,960 @@ if not whitelist[LocalPlayer.UserId] then
 end
 
 print("✅ ACCESO PERMITIDO: " .. LocalPlayer.Name)
---[[
-    Ml - GOD
-    by Isaac @xXThe_PainIsaacXx
-       
+
+-[[  
+
+    by xXThe_PainIsaacXx
 ]]
+local KeySystem = {}
+KeySystem.__index = KeySystem
 
-local services = {
-    players = game:GetService("Players"),
-    replicatedstorage = game:GetService("ReplicatedStorage"),
-    runservice = game:GetService("RunService"),
-    tws = game:GetService("TweenService"),
-    userinputservice = game:GetService("UserInputService"),
-    httpservice = game:GetService("HttpService"),
-    virtualuser = game:GetService("VirtualUser"),
-    virtualinputmanager = game:GetService("VirtualInputManager"),
-    lighting = game:GetService("Lighting"),
-    startergui = game:GetService("StarterGui")
-}
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
 
-local lp = {
-    player = services.players.LocalPlayer,
-    userid = services.players.LocalPlayer.UserId,
-    username = services.players.LocalPlayer.Name,
-    displayname = services.players.LocalPlayer.DisplayName
-}
+local isVerifying = false
+local lastClickTime = 0
+local clickCooldown = 1
 
-lp.player.Idled:Connect(function()
-    services.virtualinputmanager:SendKeyEvent(true, Enum.KeyCode.Y, false, game)
-    task.wait(0.05)
-    services.virtualinputmanager:SendKeyEvent(false, Enum.KeyCode.Y, false, game)
-end)
-
-function deleteAds()
-	for _, portal in pairs(game:GetDescendants()) do
-		if portal.Name == "RobloxForwardPortals" then
-			portal:Destroy()
-		end
-	end
-	if _G.ads then
-		_G.ads:Disconnect()
-	end
-
-	_G.ads = game.DescendantAdded:Connect(function(descendant)
-		if descendant.Name == "RobloxForwardPortals" then
-			descendant:Destroy()
-		end
-	end)
-end
-deleteAds()
-
-function deleteBodyMovementScript()
-    if lp.player.Character and lp.player.Character:FindFirstChild("bodyMovementScript") then
-        lp.player.Character.bodyMovementScript:Destroy()
+local function ValidateKey(inputKey, validKeys)
+    for _, validKey in pairs(validKeys) do
+        if inputKey == validKey then
+            return true
+        end
     end
-end
-deleteBodyMovementScript()
-
-
-services.muscleEvent = lp.player:WaitForChild("muscleEvent")
-
-local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xyzhenrik/libvariations/refs/heads/main/librarys/isaac.luau"))()
-local silence = library:AddWindow("Pain-Private Farm | Hey, " .. lp.displayname .. "!", {
-    main_color = Color3.fromRGB(0, 0, 0),
-    min_size = Vector2.new(500, 500),
-    can_resize = false
-})
-
-local tabs = {
-    rebirths = silence:AddTab("Rebirths"),
-    strength = silence:AddTab("Strength (Main)"),
-    strength2 = silence:AddTab("Strength (If Main lags)"),
-    other = silence:AddTab("Other"),
-    info = silence:AddTab("Info")
-}
-
-tabs.other:Show()
-
-function formatNumber(num)
-    if num >= 1e18 then return string.format("%.2fQi", num/1e18) end
-    if num >= 1e15 then return string.format("%.2fQa", num/1e15) end
-    if num >= 1e12 then return string.format("%.2fT", num/1e12) end
-    if num >= 1e9 then return string.format("%.2fB", num/1e9) end
-    if num >= 1e6 then return string.format("%.2fM", num/1e6) end
-    if num >= 1e3 then return string.format("%.2fK", num/1e3) end
-    return string.format("%.0f", num)
+    return false
 end
 
--- Rebirth Tab
+local function Create(className, properties, parent)
+    local instance = Instance.new(className)
 
-tabs.rebirths.leaderstats = lp.player:WaitForChild("leaderstats")
-tabs.rebirths.rebirths = tabs.rebirths.leaderstats:WaitForChild("Rebirths")
-tabs.rebirths.strength = tabs.rebirths.leaderstats:WaitForChild("Strength")
-tabs.rebirths.running = false
-tabs.rebirths.workerActive = false
-tabs.rebirths.startedAt = 0
-tabs.rebirths.timerStarted = false
-tabs.rebirths.hasStarted = false
-tabs.rebirths.totalElapsed = 0
-tabs.rebirths.startRebirths = tabs.rebirths.rebirths.Value
-tabs.rebirths.gainedBaselineSet = false
-tabs.rebirths.lastRebirthAt = tick()
-tabs.rebirths.lastRebirthValue = tabs.rebirths.rebirths.Value
-tabs.rebirths.paceBaselineReady = false
-tabs.rebirths.petFolders = {}
-tabs.rebirths.pets = {}
-tabs.rebirths.uniquePets = {}
-tabs.rebirths.omegas = {}
-tabs.rebirths.swifts = {}
-tabs.rebirths.hounds = {}
-tabs.rebirths.hydras = {}
-tabs.rebirths.tribals = {}
-tabs.rebirths.folderIndex = 1
-tabs.rebirths.petIndex = 1
-tabs.rebirths.repIndex = 1
-tabs.rebirths.equippedCount = 0
-tabs.rebirths.currentPercent = 0
-tabs.rebirths.maxSlots = 9
-tabs.rebirths.strengthTarget = 0
-tabs.rebirths.repsPerBurst = 12
-tabs.rebirths.rebirthValueBefore = tabs.rebirths.rebirths.Value
-tabs.rebirths.Status = tabs.rebirths:AddLabel("Status: Inactive")
-tabs.rebirths.Runtime = tabs.rebirths:AddLabel("Runtime: 0d 0h 0m 0s")
-tabs.rebirths.RebirthStats = tabs.rebirths:AddLabel("Rebirths: " .. formatNumber(tabs.rebirths.rebirths.Value) .. " | Gained: 0")
-tabs.rebirths.Pace = tabs.rebirths:AddLabel("Pace: -- / Hour | -- / Day | -- / Week")
-tabs.rebirths.AveragePace = tabs.rebirths:AddLabel("Average: -- / Hour | -- / Day | -- / Week")
-tabs.rebirths.Status.TextColor3 = Color3.fromRGB(255, 80, 80)
-
-tabs.rebirths.updateStats = function()
-    tabs.rebirths.RebirthStats.Text = "Rebirths: " .. formatNumber(tabs.rebirths.rebirths.Value)
-        .. " | Gained: " .. formatNumber(tabs.rebirths.rebirths.Value - tabs.rebirths.startRebirths)
-end
-
-tabs.rebirths.updateRuntime = function()
-    tabs.rebirths.elapsed = tabs.rebirths.totalElapsed
-    if tabs.rebirths.running and tabs.rebirths.timerStarted then
-        tabs.rebirths.elapsed = tabs.rebirths.elapsed + tick() - tabs.rebirths.startedAt
+    for property, value in pairs(properties) do
+        instance[property] = value
     end
 
-    tabs.rebirths.Runtime.Text = string.format(
-        "Runtime: %dd %dh %dm %ds",
-        math.floor(tabs.rebirths.elapsed / 86400),
-        math.floor((tabs.rebirths.elapsed % 86400) / 3600),
-        math.floor((tabs.rebirths.elapsed % 3600) / 60),
-        math.floor(tabs.rebirths.elapsed % 60)
+    if parent then
+        instance.Parent = parent
+    end
+
+    return instance
+end
+
+function KeySystem:CreateKeySystem(Config)
+    local Title = "Pain Farm"
+    local Description = Config.Description or "Input Key..."
+    local Keys = Config.Keys or {"", "", ""}
+    local MainScriptCallback = Config.MainScriptCallback or function(success) end
+    local SaveKey = Config.SaveKey == true
+    local KeyFileName = Config.KeyFileName or "SilenceKey.txt"
+
+    if SaveKey and type(isfile) == "function" and type(readfile) == "function" then
+        local readSuccess, savedKey = pcall(function()
+            if isfile(KeyFileName) then
+                return readfile(KeyFileName)
+            end
+        end)
+
+        if readSuccess and savedKey and ValidateKey(savedKey, Keys) then
+            MainScriptCallback(true)
+            return
+        end
+    end
+
+    local PurpleColor = Color3.fromRGB(221, 0, 0)
+    local LightPurple = Color3.fromRGB(201, 0, 0)
+    local DarkPurple = Color3.fromRGB(130, 0, 0)
+    local AccentPurple = Color3.fromRGB(211, 0, 0)
+    local NeonPurple = Color3.fromRGB(183, 6, 6)
+
+
+    local KeySystemGui = Create("ScreenGui", {
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        IgnoreGuiInset = true,
+        Name = "KeySystemGui"
+    }, RunService:IsStudio() and Player.PlayerGui or 
+       (gethui and gethui() or game:GetService("CoreGui")))
+
+    local BlurBackground = Create("Frame", {
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 1, 0),
+        Position = UDim2.new(0, 0, 0, 0),
+        Name = "BlurBackground"
+    }, KeySystemGui)
+
+    local BackgroundGradient = Create("UIGradient", {
+        Color = ColorSequence.new{
+            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(135, 0, 0)),
+            ColorSequenceKeypoint.new(0.3, Color3.fromRGB(116, 0, 0)),
+            ColorSequenceKeypoint.new(0.7, Color3.fromRGB(103, 0, 0)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(85, 0, 0))
+        },
+        Rotation = 45
+    }, BlurBackground)
+
+    local bgGradientTween = TweenService:Create(
+        BackgroundGradient,
+        TweenInfo.new(8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+        {Rotation = 225}
     )
-end
+    bgGradientTween:Play()
 
-tabs.rebirths.updatePace = function()
-    if not tabs.rebirths.running then
-        return
+    for i = 1, 25 do
+        local particleSize = math.random(1, 6)
+        local particle = Create("Frame", {
+            BackgroundColor3 = i <= 15 and PurpleColor or (i <= 20 and NeonPurple or LightPurple),
+            BackgroundTransparency = math.random(70, 90) / 100,
+            BorderSizePixel = 0,
+            Size = UDim2.new(0, particleSize, 0, particleSize),
+            Position = UDim2.new(math.random(0, 100) / 100, 0, math.random(0, 100) / 100, 0),
+            Name = "Particle" .. i
+        }, BlurBackground)
+
+        Create("UICorner", {CornerRadius = UDim.new(1, 0)}, particle)
+
+        if i <= 10 then
+            local particleGlow = Create("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(0.5, 0, 0.5, 0),
+                Size = UDim2.new(1, 4, 1, 4),
+                BackgroundColor3 = particle.BackgroundColor3,
+                BackgroundTransparency = 0.9,
+                BorderSizePixel = 0,
+                ZIndex = particle.ZIndex - 1
+            }, particle)
+            Create("UICorner", {CornerRadius = UDim.new(1, 0)}, particleGlow)
+
+            local glowTween = TweenService:Create(
+                particleGlow,
+                TweenInfo.new(math.random(2, 4), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+                {BackgroundTransparency = 0.95, Size = UDim2.new(1, 8, 1, 8)}
+            )
+            glowTween:Play()
+        end
+
+        local floatSpeed = math.random(8, 30)
+        local floatTween = TweenService:Create(
+            particle,
+            TweenInfo.new(floatSpeed, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+            {
+                Position = UDim2.new(math.random(0, 100) / 100, 0, math.random(0, 100) / 100, 0),
+                BackgroundTransparency = math.random(40, 95) / 100,
+                Rotation = math.random(-180, 180)
+            }
+        )
+        floatTween:Play()
     end
 
-    if not tabs.rebirths.paceBaselineReady then
-        tabs.rebirths.paceBaselineReady = true
-        tabs.rebirths.timerStarted = true
-        tabs.rebirths.startedAt = tick()
-        tabs.rebirths.lastRebirthAt = tick()
-        tabs.rebirths.lastRebirthValue = tabs.rebirths.rebirths.Value
-        tabs.rebirths.averageStartedAt = tick()
-        tabs.rebirths.averageStartRebirths = tabs.rebirths.rebirths.Value
-        return
+    local KeyContainer = Create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = 0,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0, 340, 0, 310),
+        Name = "KeyContainer"
+    }, BlurBackground)
+
+    Create("UICorner", {CornerRadius = UDim.new(0, 18)}, KeyContainer)
+
+    local BorderStroke = Create("UIStroke", {
+        Color = PurpleColor,
+        Thickness = 2.5,
+        Transparency = 0.2,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    }, KeyContainer)
+
+    for i = 1, 3 do
+        local glowSize = 8 + (i * 4)
+        local GlowFrame = Create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            Size = UDim2.new(1, glowSize, 1, glowSize),
+            BackgroundColor3 = i == 1 and PurpleColor or (i == 2 and NeonPurple or LightPurple),
+            BackgroundTransparency = 0.8 + (i * 0.05),
+            BorderSizePixel = 0,
+            ZIndex = KeyContainer.ZIndex - i
+        }, BlurBackground)
+
+        Create("UICorner", {CornerRadius = UDim.new(0, 22 + (i * 2))}, GlowFrame)
+
+        local glowTween = TweenService:Create(
+            GlowFrame,
+            TweenInfo.new(2 + i, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+            {
+                BackgroundTransparency = 0.95,
+                Size = UDim2.new(1, glowSize + 8, 1, glowSize + 8)
+            }
+        )
+        glowTween:Play()
     end
 
-    if tabs.rebirths.rebirths.Value <= tabs.rebirths.lastRebirthValue then
-        return
+    local CloseButton = Create("TextButton", {
+        Font = Enum.Font.GothamBold,
+        Text = "×",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 22,
+        BackgroundColor3 = Color3.fromRGB(255, 0, 0),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Position = UDim2.new(1, -35, 0, 8),
+        Size = UDim2.new(0, 28, 0, 28),
+        Name = "CloseButton"
+    }, KeyContainer)
+
+    Create("UICorner", {CornerRadius = UDim.new(0, 8)}, CloseButton)
+
+    local CloseButtonGlow = Create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(1, 6, 1, 6),
+        BackgroundColor3 = Color3.fromRGB(255, 0, 0),
+        BackgroundTransparency = 0.9,
+        BorderSizePixel = 0,
+        ZIndex = CloseButton.ZIndex - 1
+    }, CloseButton)
+    Create("UICorner", {CornerRadius = UDim.new(0, 12)}, CloseButtonGlow)
+
+    local TitleLabel = Create("TextLabel", {
+        Font = Enum.Font.GothamBold,
+        Text = "",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 32,
+        TextStrokeColor3 = Color3.fromRGB(255, 0, 0),
+        TextStrokeTransparency = 0.3,
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0, 35),
+        Size = UDim2.new(0, 300, 0, 40),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Name = "TitleLabel"
+    }, KeyContainer)
+
+    local TitleGradient = Create("UIGradient", {
+        Color = ColorSequence.new{
+            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(135, 0, 0)),
+            ColorSequenceKeypoint.new(0.3, Color3.fromRGB(175, 0, 0)),
+            ColorSequenceKeypoint.new(0.7, Color3.fromRGB(215, 0, 0)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(255, 0, 0))
+        },
+        Rotation = 45
+    }, TitleLabel)
+
+    local TitleShadow = Create("TextLabel", {
+        Font = Enum.Font.GothamBold,
+        Text = "",
+        TextColor3 = Color3.fromRGB(0, 0, 0),
+        TextSize = 32,
+        TextTransparency = 0.7,
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 2, 0, 37),
+        Size = UDim2.new(0, 300, 0, 40),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        ZIndex = TitleLabel.ZIndex - 1,
+        Name = "TitleShadow"
+    }, KeyContainer)
+
+    for i = 1, 3 do
+        local TitleGlow = Create("Frame", {
+            BackgroundColor3 = i == 1 and Color3.fromRGB(226, 43, 43) or (i == 2 and NeonPurple or LightPurple),
+            BackgroundTransparency = 0.85 + (i * 0.03),
+            BorderSizePixel = 0,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0, 35),
+            Size = UDim2.new(0, 180 + (i * 20), 0, 35 + (i * 5)),
+            ZIndex = TitleLabel.ZIndex - (i + 1),
+            Name = "TitleGlow" .. i
+        }, KeyContainer)
+
+        Create("UICorner", {CornerRadius = UDim.new(0, 15 + i)}, TitleGlow)
+
+        local titleGlowTween = TweenService:Create(
+            TitleGlow,
+            TweenInfo.new(1.5 + i, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+            {
+                BackgroundTransparency = 0.7 + (i * 0.05),
+                Size = UDim2.new(0, 200 + (i * 25), 0, 40 + (i * 8))
+            }
+        )
+        titleGlowTween:Play()
     end
 
-    tabs.rebirths.rebirthGain = tabs.rebirths.rebirths.Value - tabs.rebirths.lastRebirthValue
-    tabs.rebirths.secondsPerRebirth = (tick() - tabs.rebirths.lastRebirthAt) / tabs.rebirths.rebirthGain
-    tabs.rebirths.hourlyPace = 3600 / tabs.rebirths.secondsPerRebirth
-    tabs.rebirths.dailyPace = 86400 / tabs.rebirths.secondsPerRebirth
-    tabs.rebirths.weeklyPace = 604800 / tabs.rebirths.secondsPerRebirth
-
-    tabs.rebirths.Pace.Text = string.format(
-        "Pace: %s / Hour | %s / Day | %s / Week",
-        formatNumber(tabs.rebirths.hourlyPace),
-        formatNumber(tabs.rebirths.dailyPace),
-        formatNumber(tabs.rebirths.weeklyPace)
+    local gradientTween = TweenService:Create(
+        TitleGradient,
+        TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, false),
+        {Rotation = 405}
     )
+    gradientTween:Play()
 
-    tabs.rebirths.averageElapsed = tick() - tabs.rebirths.averageStartedAt
-    tabs.rebirths.averageHourlyPace = (tabs.rebirths.rebirths.Value - tabs.rebirths.averageStartRebirths)
-        / tabs.rebirths.averageElapsed * 3600
+    local function animateTitle()
+        local cursorChar = "|"
+        local blinkCursor = true
 
-    tabs.rebirths.AveragePace.Text = string.format(
-        "Average: %s / Hour | %s / Day | %s / Week",
-        formatNumber(tabs.rebirths.averageHourlyPace),
-        formatNumber(tabs.rebirths.averageHourlyPace * 24),
-        formatNumber(tabs.rebirths.averageHourlyPace * 168)
-    )
-
-    tabs.rebirths.lastRebirthAt = tick()
-    tabs.rebirths.lastRebirthValue = tabs.rebirths.rebirths.Value
-end
-
-tabs.rebirths.unequipAllPets = function()
-    tabs.rebirths.petFolders = lp.player.petsFolder:GetChildren()
-    tabs.rebirths.folderIndex = 1
-    while tabs.rebirths.folderIndex <= #tabs.rebirths.petFolders do
-        tabs.rebirths.petFolder = tabs.rebirths.petFolders[tabs.rebirths.folderIndex]
-        if tabs.rebirths.petFolder:IsA("Folder") then
-            tabs.rebirths.pets = tabs.rebirths.petFolder:GetChildren()
-            tabs.rebirths.petIndex = 1
-            while tabs.rebirths.petIndex <= #tabs.rebirths.pets do
-                tabs.rebirths.pet = tabs.rebirths.pets[tabs.rebirths.petIndex]
-                services.replicatedstorage.rEvents.equipPetEvent:FireServer("unequipPet", tabs.rebirths.pet)
-                tabs.rebirths.petIndex = tabs.rebirths.petIndex + 1
+        local function blinkCursorAnimation()
+            while KeySystemGui.Parent and blinkCursor do
+                TitleLabel.Text = TitleLabel.Text:gsub("|", "") .. cursorChar
+                TitleShadow.Text = TitleLabel.Text
+                wait(0.5)
+                if blinkCursor then
+                    TitleLabel.Text = TitleLabel.Text:gsub("|", "")
+                    TitleShadow.Text = TitleLabel.Text
+                    wait(0.5)
+                end
             end
         end
-        tabs.rebirths.folderIndex = tabs.rebirths.folderIndex + 1
-    end
-    task.wait(0.1)
-end
 
-tabs.rebirths.equipFarmingPets = function()
-    tabs.rebirths.unequipAllPets()
+        while KeySystemGui.Parent do
+            blinkCursor = false
 
-    tabs.rebirths.omegas = {}
-    tabs.rebirths.swifts = {}
-    tabs.rebirths.hounds = {}
-    tabs.rebirths.uniquePets = lp.player.petsFolder.Unique:GetChildren()
-    tabs.rebirths.petIndex = 1
+            for i = 1, #Title do
+                if not KeySystemGui.Parent then break end
 
-    while tabs.rebirths.petIndex <= #tabs.rebirths.uniquePets do
-        tabs.rebirths.pet = tabs.rebirths.uniquePets[tabs.rebirths.petIndex]
-        if tabs.rebirths.pet.Name == "Omega Overlord" then
-            table.insert(tabs.rebirths.omegas, tabs.rebirths.pet)
-        elseif tabs.rebirths.pet.Name == "Swift Samurai" then
-            table.insert(tabs.rebirths.swifts, tabs.rebirths.pet)
-        elseif tabs.rebirths.pet.Name == "Powercore Hound" then
-            table.insert(tabs.rebirths.hounds, tabs.rebirths.pet)
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex + 1
-    end
+                local currentText = string.sub(Title, 1, i)
+                TitleLabel.Text = currentText
+                TitleShadow.Text = currentText
 
-    tabs.rebirths.equippedCount = 0
-    tabs.rebirths.currentPercent = 0
+                TitleLabel.TextSize = 38
+                TitleShadow.TextSize = 38
+                TweenService:Create(TitleLabel, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {TextSize = 32}):Play()
+                TweenService:Create(TitleShadow, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {TextSize = 32}):Play()
 
-    tabs.rebirths.petIndex = #tabs.rebirths.omegas
-    while tabs.rebirths.petIndex >= 1 do
-        if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots and tabs.rebirths.currentPercent < 100 then
-            tabs.rebirths.pet = table.remove(tabs.rebirths.omegas, tabs.rebirths.petIndex)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-            tabs.rebirths.currentPercent = tabs.rebirths.currentPercent + 20
-            tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex - 1
-    end
+                local flashColors = {
+                    Color3.fromRGB(255, 255, 255),
+                    Color3.fromRGB(255, 200, 200),
+                    Color3.fromRGB(200, 255, 255)
+                }
+                local originalColor = TitleLabel.TextStrokeColor3
+                TitleLabel.TextStrokeColor3 = flashColors[math.random(1, 3)]
+                TweenService:Create(TitleLabel, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextStrokeColor3 = originalColor}):Play()
 
-    tabs.rebirths.petIndex = #tabs.rebirths.swifts
-    while tabs.rebirths.petIndex >= 1 do
-        if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots and tabs.rebirths.currentPercent < 100 then
-            tabs.rebirths.pet = table.remove(tabs.rebirths.swifts, tabs.rebirths.petIndex)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-            tabs.rebirths.currentPercent = tabs.rebirths.currentPercent + 15
-            tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex - 1
-    end
+                TweenService:Create(BorderStroke, TweenInfo.new(0.1, Enum.EasingStyle.Quad), {Color = NeonPurple, Transparency = 0.1}):Play()
+                TweenService:Create(BorderStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Color = PurpleColor, Transparency = 0.2}):Play()
 
-    if tabs.rebirths.currentPercent >= 100 then
-        tabs.rebirths.petIndex = #tabs.rebirths.hounds
-        while tabs.rebirths.petIndex >= 1 do
-            if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots then
-                tabs.rebirths.pet = table.remove(tabs.rebirths.hounds, tabs.rebirths.petIndex)
-                services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-                tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
+                wait(0.1)
             end
-            tabs.rebirths.petIndex = tabs.rebirths.petIndex - 1
+
+            blinkCursor = true
+            spawn(blinkCursorAnimation)
+            wait(3)
+            blinkCursor = false
+
+            for i = #Title, 0, -1 do
+                if not KeySystemGui.Parent then break end
+
+                local currentText = string.sub(Title, 1, i)
+                TitleLabel.Text = currentText
+                TitleShadow.Text = currentText
+
+                TitleLabel.TextSize = 34
+                TitleShadow.TextSize = 34
+                TweenService:Create(TitleLabel, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextSize = 32}):Play()
+                TweenService:Create(TitleShadow, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {TextSize = 32}):Play()
+
+                TweenService:Create(TitleLabel, TweenInfo.new(0.04, Enum.EasingStyle.Quad), {TextTransparency = 0.5}):Play()
+                TweenService:Create(TitleLabel, TweenInfo.new(0.04, Enum.EasingStyle.Quad), {TextTransparency = 0}):Play()
+
+                wait(0.05)
+            end
+
+            wait(1)
         end
     end
 
-    tabs.rebirths.petIndex = #tabs.rebirths.omegas
-    while tabs.rebirths.petIndex >= 1 do
-        if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots then
-            tabs.rebirths.pet = table.remove(tabs.rebirths.omegas, tabs.rebirths.petIndex)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-            tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
+    spawn(animateTitle)
+
+    for i = 1, 20 do
+        local sparkleType = i <= 8 and 1 or (i <= 14 and 2 or 3)
+        local sparkleSize = sparkleType == 1 and 2 or (sparkleType == 2 and 3 or 1)
+        local sparkleColor = sparkleType == 1 and Color3.fromRGB(255, 255, 255) or 
+                            (sparkleType == 2 and NeonPurple or LightPurple)
+
+        local sparkle = Create("Frame", {
+            BackgroundColor3 = sparkleColor,
+            BackgroundTransparency = 0.6,
+            BorderSizePixel = 0,
+            Size = UDim2.new(0, sparkleSize, 0, sparkleSize),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, math.random(-120, 120), 0, 35 + math.random(-30, 30)),
+            ZIndex = TitleLabel.ZIndex + 1,
+            Name = "Sparkle" .. i
+        }, KeyContainer)
+
+        if sparkleType == 3 then
+            Create("UICorner", {CornerRadius = UDim.new(0, 1)}, sparkle) 
+        else
+            Create("UICorner", {CornerRadius = UDim.new(1, 0)}, sparkle) 
         end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex - 1
+
+        local sparkleSpeed = math.random(10, 40) / 10
+        local sparkleTween = TweenService:Create(
+            sparkle,
+            TweenInfo.new(sparkleSpeed, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+            {
+                BackgroundTransparency = 0.2,
+                Size = UDim2.new(0, sparkleSize + 2, 0, sparkleSize + 2),
+                Position = UDim2.new(0.5, math.random(-140, 140), 0, 35 + math.random(-35, 35)),
+                Rotation = math.random(-360, 360)
+            }
+        )
+        sparkleTween:Play()
     end
 
-    tabs.rebirths.petIndex = #tabs.rebirths.swifts
-    while tabs.rebirths.petIndex >= 1 do
-        if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots then
-            tabs.rebirths.pet = table.remove(tabs.rebirths.swifts, tabs.rebirths.petIndex)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-            tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex - 1
-    end
-end
+    local DescLabel = Create("TextLabel", {
+        Font = Enum.Font.Gotham,
+        Text = Description,
+        TextColor3 = Color3.fromRGB(220, 200, 255),
+        TextSize = 15,
+        TextWrapped = true,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 20, 0, 65),
+        Size = UDim2.new(1, -40, 0, 30),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Name = "DescLabel"
+    }, KeyContainer)
 
-tabs.rebirths.equipRebirthPets = function()
-    tabs.rebirths.unequipAllPets()
+    local DescGlow = Create("TextLabel", {
+        Font = Enum.Font.Gotham,
+        Text = Description,
+        TextColor3 = Color3.fromRGB(255, 120, 120),
+        TextTransparency = 0.8,
+        TextSize = 15,
+        TextWrapped = true,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 21, 0, 66),
+        Size = UDim2.new(1, -40, 0, 30),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        ZIndex = DescLabel.ZIndex - 1,
+        Name = "DescGlow"
+    }, KeyContainer)
 
-    tabs.rebirths.hydras = {}
-    tabs.rebirths.tribals = {}
-    tabs.rebirths.uniquePets = lp.player.petsFolder.Unique:GetChildren()
-    tabs.rebirths.petIndex = 1
+    local InputFrame = Create("Frame", {
+        BackgroundColor3 = Color3.fromRGB(70, 35, 35),
+        BackgroundTransparency = 0.1,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 20, 0, 110), 
+        Size = UDim2.new(1, -40, 0, 45),
+        Name = "InputFrame"
+    }, KeyContainer) 
 
-    while tabs.rebirths.petIndex <= #tabs.rebirths.uniquePets do
-        tabs.rebirths.pet = tabs.rebirths.uniquePets[tabs.rebirths.petIndex]
-        if tabs.rebirths.pet.Name == "Titanium Hydra" then
-            table.insert(tabs.rebirths.hydras, tabs.rebirths.pet)
-        elseif tabs.rebirths.pet.Name == "Tribal Overlord" then
-            table.insert(tabs.rebirths.tribals, tabs.rebirths.pet)
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex + 1
-    end
+    Create("UICorner", {CornerRadius = UDim.new(0, 12)}, InputFrame)
 
-    tabs.rebirths.equippedCount = 0
+    local InputStroke = Create("UIStroke", {
+        Color = Color3.fromRGB(138, 0, 0),
+        Thickness = 1.5,
+        Transparency = 0.4
+    }, InputFrame)
 
-    tabs.rebirths.petIndex = 1
-    while tabs.rebirths.petIndex <= #tabs.rebirths.hydras do
-        if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots then
-            tabs.rebirths.pet = tabs.rebirths.hydras[tabs.rebirths.petIndex]
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-            tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex + 1
-    end
+    local InputGlow = Create("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(1, 4, 1, 4),
+        BackgroundColor3 = Color3.fromRGB(255, 0, 0),
+        BackgroundTransparency = 0.9,
+        BorderSizePixel = 0,
+        ZIndex = InputFrame.ZIndex - 1
+    }, InputFrame)
+    Create("UICorner", {CornerRadius = UDim.new(0, 14)}, InputGlow)
 
-    tabs.rebirths.petIndex = 1
-    while tabs.rebirths.petIndex <= #tabs.rebirths.tribals do
-        if tabs.rebirths.equippedCount < tabs.rebirths.maxSlots then
-            tabs.rebirths.pet = tabs.rebirths.tribals[tabs.rebirths.petIndex]
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.rebirths.pet)
-            tabs.rebirths.equippedCount = tabs.rebirths.equippedCount + 1
-        end
-        tabs.rebirths.petIndex = tabs.rebirths.petIndex + 1
-    end
-end
+    local KeyInput = Create("TextBox", {
+        Font = Enum.Font.Gotham,
+        PlaceholderText = "Enter the Key...",
+        PlaceholderColor3 = Color3.fromRGB(201, 0, 0),
+        Text = "",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 14,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 15, 0, 0),
+        Size = UDim2.new(1, -30, 1, 0),
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ClearTextOnFocus = false,
+        Name = "KeyInput"
+    }, InputFrame)
 
-tabs.rebirths.performRebirth = function()
-    tabs.rebirths.strengthTarget = 5000 + tabs.rebirths.rebirths.Value * 2550
-    tabs.rebirths.repsPerBurst = lp.player.MembershipType == Enum.MembershipType.Premium and 6 or 12
-
-    tabs.rebirths.repIndex = 1
-    while tabs.rebirths.running and tabs.rebirths.strength.Value < tabs.rebirths.strengthTarget do
-        tabs.rebirths.repIndex = 1
-        while tabs.rebirths.repIndex <= tabs.rebirths.repsPerBurst do
-            services.muscleEvent:FireServer("rep")
-            tabs.rebirths.repIndex = tabs.rebirths.repIndex + 1
-        end
-        task.wait(0.02)
-    end
-
-    if tabs.rebirths.running and tabs.rebirths.strength.Value >= tabs.rebirths.strengthTarget then
-        tabs.rebirths.equipRebirthPets()
-        task.wait(0.25)
-        tabs.rebirths.rebirthValueBefore = tabs.rebirths.rebirths.Value
-
-        repeat
-            services.replicatedstorage.rEvents.rebirthRemote:InvokeServer("rebirthRequest")
-            task.wait(0.05)
-        until tabs.rebirths.rebirths.Value > tabs.rebirths.rebirthValueBefore or not tabs.rebirths.running
-    end
-end
-
-tabs.rebirths.startWorker = function()
-    if tabs.rebirths.workerActive then
-        return
-    end
-
-    tabs.rebirths.workerActive = true
-    task.spawn(function()
-        while tabs.rebirths.running do
-            tabs.rebirths.equipFarmingPets()
-            tabs.rebirths.performRebirth()
-            task.wait(0.5)
-        end
-        tabs.rebirths.workerActive = false
+    KeyInput.Focused:Connect(function()
+        TweenService:Create(InputStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Color = NeonPurple, Transparency = 0.1, Thickness = 3}):Play()
+        TweenService:Create(InputFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Size = UDim2.new(1, -32, 0, 50)}):Play()
+        TweenService:Create(InputGlow, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {BackgroundTransparency = 0.7, Size = UDim2.new(1, 8, 1, 8)}):Play()
     end)
-end
 
-tabs.rebirths.rebirths:GetPropertyChangedSignal("Value"):Connect(function()
-    tabs.rebirths.updatePace()
-    tabs.rebirths.updateStats()
-end)
+    KeyInput.FocusLost:Connect(function()
+        TweenService:Create(InputStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Color = Color3.fromRGB(201, 0, 0), Transparency = 0.4, Thickness = 1.5}):Play()
+        TweenService:Create(InputFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Size = UDim2.new(1, -40, 0, 45)}):Play()
+        TweenService:Create(InputGlow, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {BackgroundTransparency = 0.9, Size = UDim2.new(1, 4, 1, 4)}):Play()
+    end)
 
-tabs.rebirths:AddSwitch("Fast Rebirth", function(state)
-    tabs.rebirths.running = state
-    if state then
-        tabs.rebirths.hasStarted = true
-        tabs.rebirths.startedAt = 0
-        tabs.rebirths.timerStarted = false
-        if not tabs.rebirths.gainedBaselineSet then
-            tabs.rebirths.startRebirths = tabs.rebirths.rebirths.Value
-            tabs.rebirths.gainedBaselineSet = true
+    local ButtonsFrame = Create("Frame", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 20, 0, 170),
+        Size = UDim2.new(1, -40, 0, 77),
+        Name = "ButtonsFrame"
+    }, KeyContainer)
+
+    local function createEnhancedButton(properties, parent)
+        local button = Create("TextButton", properties, parent)
+        Create("UICorner", {CornerRadius = UDim.new(0, 10)}, button)
+
+        local buttonGlow = Create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            Size = UDim2.new(1, 4, 1, 4),
+            BackgroundColor3 = properties.BackgroundColor3,
+            BackgroundTransparency = 0.9,
+            BorderSizePixel = 0,
+            ZIndex = button.ZIndex - 1
+        }, button)
+        Create("UICorner", {CornerRadius = UDim.new(0, 12)}, buttonGlow)
+
+        return button, buttonGlow
+    end
+
+    local function showNotification(text)
+        local NotificationGui = Create("ScreenGui", {
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            IgnoreGuiInset = true,
+            Name = "NotificationGui"
+        }, RunService:IsStudio() and Player.PlayerGui or 
+           (gethui and gethui() or game:GetService("CoreGui")))
+
+        local Notification = Create("Frame", {
+            BackgroundColor3 = Color3.fromRGB(50, 20, 20),
+            BackgroundTransparency = 0.05,
+            BorderSizePixel = 0,
+            Position = UDim2.new(1, 20, 1, -80),
+            Size = UDim2.new(0, 280, 0, 60),
+            Name = "Notification"
+        }, NotificationGui)
+
+        Create("UICorner", {CornerRadius = UDim.new(0, 12)}, Notification)
+
+        local NotificationStroke = Create("UIStroke", {
+            Color = PurpleColor,
+            Thickness = 2,
+            Transparency = 0.3,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        }, Notification)
+
+        local NotificationGlow = Create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 0, 0.5, 0),
+            Size = UDim2.new(1, 6, 1, 6),
+            BackgroundColor3 = PurpleColor,
+            BackgroundTransparency = 0.85,
+            BorderSizePixel = 0,
+            ZIndex = Notification.ZIndex - 1
+        }, Notification)
+        Create("UICorner", {CornerRadius = UDim.new(0, 14)}, NotificationGlow)
+
+        local NotificationText = Create("TextLabel", {
+            Font = Enum.Font.GothamBold,
+            Text = text,
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextSize = 14,
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 15, 0, 0),
+            Size = UDim2.new(1, -30, 1, 0),
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            Name = "NotificationText"
+        }, Notification)
+
+        TweenService:Create(Notification, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(1, -300, 1, -80)
+        }):Play()
+
+        TweenService:Create(NotificationStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {
+            Color = NeonPurple,
+            Transparency = 0.1
+        }):Play()
+
+        wait(2.5)
+
+        TweenService:Create(Notification, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+            Position = UDim2.new(1, 20, 1, -80)
+        }):Play()
+
+        wait(0.5)
+        NotificationGui:Destroy()
+    end
+
+    local GetKeyButton, GetKeyGlow = createEnhancedButton({
+        Font = Enum.Font.GothamBold,
+        Text = "Get Key (Discord)",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 16,
+        BackgroundColor3 = AccentPurple,
+        BackgroundTransparency = 0.05,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 35),
+        Name = "GetKeyButton"
+    }, ButtonsFrame)
+
+    GetKeyButton.Activated:Connect(function()
+        local discordLink = "https://discord.gg/9eFf93Kg8D"
+        if setclipboard then
+            setclipboard(discordLink)
+            showNotification("Discord Invite Copied")
         end
-        tabs.rebirths.lastRebirthAt = tick()
-        tabs.rebirths.lastRebirthValue = tabs.rebirths.rebirths.Value
-        tabs.rebirths.paceBaselineReady = false
-        tabs.rebirths.Status.Text = "Status: Rebirthing"
-        tabs.rebirths.Status.TextColor3 = Color3.fromRGB(80, 255, 120)
-        tabs.rebirths.updateStats()
-        tabs.rebirths.startWorker()
-    else
-        if tabs.rebirths.timerStarted and tabs.rebirths.startedAt > 0 then
-            tabs.rebirths.totalElapsed = tabs.rebirths.totalElapsed + tick() - tabs.rebirths.startedAt
-            tabs.rebirths.startedAt = 0
-            tabs.rebirths.timerStarted = false
-        end
-        tabs.rebirths.Status.Text = tabs.rebirths.hasStarted and "Status: Paused" or "Status: Inactive"
-        tabs.rebirths.Status.TextColor3 = tabs.rebirths.hasStarted and Color3.fromRGB(255, 180, 70) or Color3.fromRGB(255, 80, 80)
-        tabs.rebirths.updateRuntime()
-    end
-end):Set(false)
+    end)
 
-task.spawn(function()
-    while true do
-        tabs.rebirths.updateRuntime()
-        task.wait(1)
-    end
-end)
+    local MainScript, MainGlow = createEnhancedButton({
+        Font = Enum.Font.GothamBold,
+        Text = "Execute Silence",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 16,
+        BackgroundColor3 = DarkPurple,
+        BackgroundTransparency = 0.05,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 0, 42),
+        Size = UDim2.new(1, 0, 0, 35),
+        Name = "MainScript"
+    }, ButtonsFrame)
 
--- Strength Tab
+    local FooterLabel = Create("TextLabel", {
+        Font = Enum.Font.GothamBold,
+        Text = "Made with ♥️ by the Silence Team",
+        TextColor3 = Color3.fromRGB(255, 0, 0),
+        TextSize = 14,
+        TextTransparency = 0.3,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 1, -30),
+        Size = UDim2.new(1, 0, 0, 25),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Name = "FooterLabel"
+    }, KeyContainer)
 
-tabs.strength.leaderstats = lp.player:WaitForChild("leaderstats")
-tabs.strength.strength = tabs.strength.leaderstats:WaitForChild("Strength")
-tabs.strength.durability = lp.player:WaitForChild("Durability")
-tabs.strength.running = false
-tabs.strength.workerActive = false
-tabs.strength.startedAt = 0
-tabs.strength.totalElapsed = 0
-tabs.strength.timerStarted = false
-tabs.strength.gainedBaselineSet = false
-tabs.strength.startStrength = tabs.strength.strength.Value
-tabs.strength.startDurability = tabs.strength.durability.Value
-tabs.strength.lastSampleAt = tick()
-tabs.strength.lastStrength = tabs.strength.strength.Value
-tabs.strength.lastDurability = tabs.strength.durability.Value
-tabs.strength.paceBaselineReady = false
-tabs.strength.calculationInterval = 10
-tabs.strength.lastCalculationAt = tick()
-tabs.strength.lastCalculatedStrength = tabs.strength.strength.Value
-tabs.strength.lastCalculatedDurability = tabs.strength.durability.Value
-tabs.strength.initialSendRate = 200
-tabs.strength.maxSendRate = 1200
-tabs.strength.sendRate = tabs.strength.initialSendRate
-tabs.strength.sendTokens = 0
-tabs.strength.maxBurst = 24
-tabs.strength.controlInterval = 0.5
-tabs.strength.lastControlAt = tick()
-tabs.strength.lastProgressAt = tick()
-tabs.strength.lastControlStrength = tabs.strength.strength.Value
-tabs.strength.lastControlDurability = tabs.strength.durability.Value
-tabs.strength.stalledIntervals = 0
-tabs.strength.lastLoopAt = os.clock()
-tabs.strength.repIndex = 1
-tabs.strength.Status = tabs.strength:AddLabel("Status: Inactive")
-tabs.strength.Runtime = tabs.strength:AddLabel("Runtime: 0d 0h 0m 0s")
-tabs.strength.StrengthStats = tabs.strength:AddLabel("Strength: " .. formatNumber(tabs.strength.strength.Value) .. " | Gained: 0")
-tabs.strength.DurabilityStats = tabs.strength:AddLabel("Durability: " .. formatNumber(tabs.strength.durability.Value) .. " | Gained: 0")
-tabs.strength.StrengthPace = tabs.strength:AddLabel("Strength Pace: -- / Hour | -- / Day")
-tabs.strength.DurabilityPace = tabs.strength:AddLabel("Durability Pace: -- / Hour | -- / Day")
-tabs.strength.StrengthAverage = tabs.strength:AddLabel("Strength Average: -- / Hour | -- / Day")
-tabs.strength.DurabilityAverage = tabs.strength:AddLabel("Durability Average: -- / Hour | -- / Day")
-tabs.strength.Status.TextColor3 = Color3.fromRGB(255, 80, 80)
+    local FooterGradient = Create("UIGradient", {
+        Color = ColorSequence.new{
+            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 0, 0)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(220, 0, 0)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(185, 0, 0))
+        },
+        Rotation = 0
+    }, FooterLabel)
 
-tabs.strength.updateRuntime = function()
-    tabs.strength.elapsed = tabs.strength.totalElapsed
-    if tabs.strength.running and tabs.strength.timerStarted then
-        tabs.strength.elapsed = tabs.strength.elapsed + tick() - tabs.strength.startedAt
-    end
-
-    tabs.strength.Runtime.Text = string.format(
-        "Runtime: %dd %dh %dm %ds",
-        math.floor(tabs.strength.elapsed / 86400),
-        math.floor((tabs.strength.elapsed % 86400) / 3600),
-        math.floor((tabs.strength.elapsed % 3600) / 60),
-        math.floor(tabs.strength.elapsed % 60)
+    local footerGradientTween = TweenService:Create(
+        FooterGradient,
+        TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, false),
+        {Rotation = 360}
     )
-end
+    footerGradientTween:Play()
 
-tabs.strength.updateStats = function()
-    tabs.strength.StrengthStats.Text = "Strength: " .. formatNumber(tabs.strength.strength.Value)
-        .. " | Gained: " .. formatNumber(tabs.strength.strength.Value - tabs.strength.startStrength)
-    tabs.strength.DurabilityStats.Text = "Durability: " .. formatNumber(tabs.strength.durability.Value)
-        .. " | Gained: " .. formatNumber(tabs.strength.durability.Value - tabs.strength.startDurability)
-end
+    local StatusLabel = Create("TextLabel", {
+        Font = Enum.Font.GothamBold,
+        Text = "",
+        TextColor3 = Color3.fromRGB(255, 150, 150),
+        TextSize = 14,
+        BackgroundColor3 = Color3.fromRGB(50, 30, 30),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 20, 0, 252),
+        Size = UDim2.new(1, -40, 0, 20),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Visible = false,
+        Name = "StatusLabel"
+    }, KeyContainer)
 
-tabs.strength.updatePace = function()
-    if not tabs.strength.running then
-        return
+    Create("UICorner", {CornerRadius = UDim.new(0, 6)}, StatusLabel)
+
+    local function addEnhancedHoverEffect(button, buttonGlow, hoverColor, originalColor)
+        button.MouseEnter:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+                BackgroundColor3 = hoverColor,
+                Size = UDim2.new(button.Size.X.Scale, button.Size.X.Offset, button.Size.Y.Scale, button.Size.Y.Offset + 3),
+                TextSize = button.TextSize + 1
+            }):Play()
+            TweenService:Create(buttonGlow, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+                BackgroundTransparency = 0.7,
+                Size = UDim2.new(1, 8, 1, 8)
+            }):Play()
+        end)
+
+        button.MouseLeave:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+                BackgroundColor3 = originalColor,
+                Size = UDim2.new(button.Size.X.Scale, button.Size.X.Offset, button.Size.Y.Scale, button.Size.Y.Offset - 3),
+                TextSize = button.TextSize - 1
+            }):Play()
+            TweenService:Create(buttonGlow, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+                BackgroundTransparency = 0.9,
+                Size = UDim2.new(1, 4, 1, 4)
+            }):Play()
+        end)
     end
 
-    if not tabs.strength.timerStarted then
-        if tabs.strength.strength.Value == tabs.strength.startStrength and tabs.strength.durability.Value == tabs.strength.startDurability then
+    addEnhancedHoverEffect(GetKeyButton, GetKeyGlow, Color3.fromRGB(231, 10, 10), AccentPurple)
+    addEnhancedHoverEffect(MainScript, MainGlow, Color3.fromRGB(150, 15, 15), DarkPurple)
+
+    local function playSuccessAnimation()
+
+        local ScreenFlash = Create("Frame", {
+            BackgroundColor3 = Color3.fromRGB(255, 50, 50),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.new(1, 0, 1, 0),
+            Name = "ScreenFlash"
+        }, BlurBackground)
+
+        TweenService:Create(ScreenFlash, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundTransparency = 0.8}):Play()
+        TweenService:Create(ScreenFlash, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {BackgroundTransparency = 1}):Play()
+
+        local SuccessOverlay = Create("Frame", {
+            BackgroundColor3 = Color3.fromRGB(255, 50, 50),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.new(1, 0, 1, 0),
+            Name = "SuccessOverlay"
+        }, KeyContainer)
+
+        Create("UICorner", {CornerRadius = UDim.new(0, 18)}, SuccessOverlay)
+
+        for i = 1, 3 do
+            local CheckMark = Create("TextLabel", {
+                Font = Enum.Font.GothamBold,
+                Text = "✓",
+                TextColor3 = Color3.fromRGB(255, 255, 255),
+                TextTransparency = i == 1 and 0 or 0.5,
+                TextSize = 80 + (i * 5),
+                BackgroundTransparency = 1,
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.new(0.5, (i-1) * 2, 0.5, (i-1) * 2),
+                Size = UDim2.new(0, 100, 0, 100),
+                TextScaled = true,
+                ZIndex = 10 - i,
+                Name = "CheckMark" .. i
+            }, SuccessOverlay)
+
+            CheckMark.Size = UDim2.new(0, 0, 0, 0)
+            TweenService:Create(CheckMark, TweenInfo.new(0.8 + (i * 0.1), Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                Size = UDim2.new(0, 100, 0, 100)
+            }):Play()
+        end
+
+        local SuccessText = Create("TextLabel", {
+            Font = Enum.Font.GothamBold,
+            Text = "ACCESS GRANTED!",
+            TextColor3 = Color3.fromRGB(255, 255, 255),
+            TextSize = 20,
+            TextTransparency = 1,
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 0, 0.7, 0),
+            Size = UDim2.new(1, 0, 0, 30),
+            TextXAlignment = Enum.TextXAlignment.Center,
+            Name = "SuccessText"
+        }, SuccessOverlay)
+
+        TweenService:Create(SuccessOverlay, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {BackgroundTransparency = 0.1}):Play()
+
+        wait(0.3)
+        TweenService:Create(SuccessText, TweenInfo.new(0.5, Enum.EasingStyle.Back), {TextTransparency = 0, TextSize = 22}):Play()
+
+        TweenService:Create(BorderStroke, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {Color = Color3.fromRGB(255, 50, 50), Thickness = 4}):Play()
+
+        for i = 1, 40 do
+            local successParticle = Create("Frame", {
+                BackgroundColor3 = i <= 20 and Color3.fromRGB(255, 50, 50) or (i <= 30 and NeonPurple or Color3.fromRGB(255, 255, 255)),
+                BackgroundTransparency = 0,
+                BorderSizePixel = 0,
+                Size = UDim2.new(0, math.random(2, 12), 0, math.random(2, 12)),
+                Position = UDim2.new(0.5, 0, 0.5, 0),
+                Name = "SuccessParticle" .. i
+            }, KeyContainer)
+
+            Create("UICorner", {CornerRadius = UDim.new(math.random(0, 1), 0)}, successParticle)
+
+            local randomX = math.random(-300, 300)
+            local randomY = math.random(-300, 300)
+            local randomTime = math.random(15, 35) / 10
+
+            TweenService:Create(successParticle, TweenInfo.new(randomTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Position = UDim2.new(0.5, randomX, 0.5, randomY),
+                BackgroundTransparency = 1,
+                Rotation = math.random(-720, 720),
+                Size = UDim2.new(0, 0, 0, 0)
+            }):Play()
+
+            spawn(function()
+                wait(randomTime)
+                successParticle:Destroy()
+            end)
+        end
+
+        wait(0.5)
+        spawn(function()
+            wait(2)
+            ScreenFlash:Destroy()
+        end)
+    end
+
+    local function verifyKey(scriptType)
+        local currentTime = tick()
+
+        if isVerifying then
+            StatusLabel.Text = "⏳ Please wait before trying again!"
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
+            StatusLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+            StatusLabel.BackgroundTransparency = 1
+            StatusLabel.Visible = true
+
+            wait(1)
+            StatusLabel.Visible = false
             return
         end
 
-        tabs.strength.timerStarted = true
-        tabs.strength.startedAt = tick()
-        tabs.strength.lastSampleAt = tick()
-        tabs.strength.lastStrength = tabs.strength.strength.Value
-        tabs.strength.lastDurability = tabs.strength.durability.Value
-        tabs.strength.lastCalculationAt = tick()
-        tabs.strength.lastCalculatedStrength = tabs.strength.strength.Value
-        tabs.strength.lastCalculatedDurability = tabs.strength.durability.Value
-        return
-    end
+        if currentTime - lastClickTime < clickCooldown then
+            StatusLabel.Text = "⚠️ Too fast! Slow down."
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 217, 0)
+            StatusLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+            StatusLabel.BackgroundTransparency = 1
+            StatusLabel.Visible = true
 
-end
-
-tabs.strength.calculatePace = function()
-    if not tabs.strength.running or not tabs.strength.timerStarted then
-        return
-    end
-
-    if tick() - tabs.strength.lastCalculationAt < tabs.strength.calculationInterval then
-        return
-    end
-
-    tabs.strength.calculationElapsed = tick() - tabs.strength.lastCalculationAt
-    tabs.strength.strengthDelta = tabs.strength.strength.Value - tabs.strength.lastCalculatedStrength
-    tabs.strength.durabilityDelta = tabs.strength.durability.Value - tabs.strength.lastCalculatedDurability
-    tabs.strength.strengthHourlyPace = tabs.strength.strengthDelta / tabs.strength.calculationElapsed * 3600
-    tabs.strength.durabilityHourlyPace = tabs.strength.durabilityDelta / tabs.strength.calculationElapsed * 3600
-
-    if tabs.strength.strengthDelta > 0 then
-        tabs.strength.StrengthPace.Text = "Strength Pace: " .. formatNumber(tabs.strength.strengthHourlyPace)
-            .. " / Hour | " .. formatNumber(tabs.strength.strengthHourlyPace * 24) .. " / Day"
-    end
-    if tabs.strength.durabilityDelta > 0 then
-        tabs.strength.DurabilityPace.Text = "Durability Pace: " .. formatNumber(tabs.strength.durabilityHourlyPace)
-            .. " / Hour | " .. formatNumber(tabs.strength.durabilityHourlyPace * 24) .. " / Day"
-    end
-
-    tabs.strength.averageElapsed = tabs.strength.totalElapsed + tick() - tabs.strength.startedAt
-    tabs.strength.averageStrengthHourly = (tabs.strength.strength.Value - tabs.strength.startStrength)
-        / tabs.strength.averageElapsed * 3600
-    tabs.strength.averageDurabilityHourly = (tabs.strength.durability.Value - tabs.strength.startDurability)
-        / tabs.strength.averageElapsed * 3600
-    tabs.strength.StrengthAverage.Text = "Strength Average: " .. formatNumber(tabs.strength.averageStrengthHourly)
-        .. " / Hour | " .. formatNumber(tabs.strength.averageStrengthHourly * 24) .. " / Day"
-    tabs.strength.DurabilityAverage.Text = "Durability Average: " .. formatNumber(tabs.strength.averageDurabilityHourly)
-        .. " / Hour | " .. formatNumber(tabs.strength.averageDurabilityHourly * 24) .. " / Day"
-
-    tabs.strength.lastCalculationAt = tick()
-    tabs.strength.lastCalculatedStrength = tabs.strength.strength.Value
-    tabs.strength.lastCalculatedDurability = tabs.strength.durability.Value
-end
-
-tabs.strength.updateAdaptiveRate = function()
-    tabs.strength.controlNow = tick()
-    tabs.strength.controlElapsed = tabs.strength.controlNow - tabs.strength.lastControlAt
-    if tabs.strength.controlElapsed < tabs.strength.controlInterval then
-        return
-    end
-
-    tabs.strength.serverProgress = tabs.strength.strength.Value > tabs.strength.lastControlStrength
-        or tabs.strength.durability.Value > tabs.strength.lastControlDurability
-
-    if tabs.strength.serverProgress then
-        tabs.strength.stalledIntervals = 0
-        tabs.strength.lastProgressAt = tabs.strength.controlNow
-        tabs.strength.sendRate = math.min(tabs.strength.maxSendRate, tabs.strength.sendRate * 1.12)
-        tabs.strength.Status.Text = "Status: Farming | "
-            .. formatNumber(tabs.strength.sendRate) .. " reps/s"
-        tabs.strength.Status.TextColor3 = Color3.fromRGB(80, 255, 120)
-    else
-        tabs.strength.stalledIntervals = tabs.strength.stalledIntervals + 1
-    end
-
-    if tabs.strength.stalledIntervals >= 2 then
-        tabs.strength.sendRate = math.max(tabs.strength.initialSendRate, tabs.strength.sendRate * 0.65)
-        tabs.strength.sendTokens = 0
-        tabs.strength.Status.Text = "Status: Slowing for server | "
-            .. formatNumber(tabs.strength.sendRate) .. " reps/s"
-        tabs.strength.Status.TextColor3 = Color3.fromRGB(255, 180, 70)
-    end
-
-    tabs.strength.lastControlAt = tabs.strength.controlNow
-    tabs.strength.lastControlStrength = tabs.strength.strength.Value
-    tabs.strength.lastControlDurability = tabs.strength.durability.Value
-end
-
-tabs.strength.workerLoop = function()
-    tabs.strength.lastLoopAt = os.clock()
-    while tabs.strength.running do
-        tabs.strength.loopNow = os.clock()
-        tabs.strength.loopElapsed = math.min(0.1, tabs.strength.loopNow - tabs.strength.lastLoopAt)
-        tabs.strength.lastLoopAt = tabs.strength.loopNow
-
-        tabs.strength.updateAdaptiveRate()
-        tabs.strength.sendTokens = math.min(
-            tabs.strength.maxBurst,
-            tabs.strength.sendTokens + tabs.strength.sendRate * tabs.strength.loopElapsed
-        )
-        tabs.strength.burstLimit = math.max(
-            1,
-            math.min(tabs.strength.maxBurst, math.ceil(tabs.strength.sendRate * 0.05))
-        )
-        tabs.strength.sendCount = math.min(
-            math.floor(tabs.strength.sendTokens),
-            tabs.strength.burstLimit
-        )
-        tabs.strength.repIndex = 1
-        while tabs.strength.repIndex <= tabs.strength.sendCount do
-            services.muscleEvent:FireServer("rep")
-            tabs.strength.repIndex = tabs.strength.repIndex + 1
-        end
-        tabs.strength.sendTokens = tabs.strength.sendTokens - tabs.strength.sendCount
-
-        services.runservice.Heartbeat:Wait()
-    end
-
-    tabs.strength.workerActive = false
-    if tabs.strength.running then
-        tabs.strength.startWorker()
-    end
-end
-
-tabs.strength.startWorker = function()
-    if tabs.strength.workerActive then
-        return
-    end
-
-    tabs.strength.workerActive = true
-    task.spawn(tabs.strength.workerLoop)
-end
-
-tabs.strength.strength:GetPropertyChangedSignal("Value"):Connect(function()
-    tabs.strength.updateStats()
-    tabs.strength.updatePace()
-end)
-
-tabs.strength.durability:GetPropertyChangedSignal("Value"):Connect(function()
-    tabs.strength.updateStats()
-    tabs.strength.updatePace()
-end)
-
-tabs.strength.FastRepToggle = tabs.strength:AddSwitch("Fast Rep", function(state)
-    tabs.strength.running = state
-    if state then
-        if not tabs.strength.gainedBaselineSet then
-            tabs.strength.startStrength = tabs.strength.strength.Value
-            tabs.strength.startDurability = tabs.strength.durability.Value
-            tabs.strength.gainedBaselineSet = true
-        end
-        tabs.strength.timerStarted = false
-        tabs.strength.startedAt = 0
-        tabs.strength.lastSampleAt = tick()
-        tabs.strength.lastStrength = tabs.strength.strength.Value
-        tabs.strength.lastDurability = tabs.strength.durability.Value
-        tabs.strength.paceBaselineReady = false
-        tabs.strength.sendRate = tabs.strength.initialSendRate
-        tabs.strength.sendTokens = 0
-        tabs.strength.lastLoopAt = os.clock()
-        tabs.strength.lastControlAt = tick()
-        tabs.strength.lastProgressAt = tick()
-        tabs.strength.lastControlStrength = tabs.strength.strength.Value
-        tabs.strength.lastControlDurability = tabs.strength.durability.Value
-        tabs.strength.stalledIntervals = 0
-        tabs.strength.Status.Text = "Status: Farming | 200 reps/s"
-        tabs.strength.Status.TextColor3 = Color3.fromRGB(80, 255, 120)
-        tabs.strength.startWorker()
-    else
-        if tabs.strength.timerStarted and tabs.strength.startedAt > 0 then
-            tabs.strength.totalElapsed = tabs.strength.totalElapsed + tick() - tabs.strength.startedAt
-            tabs.strength.startedAt = 0
-            tabs.strength.timerStarted = false
-        end
-        tabs.strength.sendTokens = 0
-        tabs.strength.Status.Text = tabs.strength.gainedBaselineSet and "Status: Paused" or "Status: Inactive"
-        tabs.strength.Status.TextColor3 = tabs.strength.gainedBaselineSet and Color3.fromRGB(255, 180, 70) or Color3.fromRGB(255, 80, 80)
-        tabs.strength.updateRuntime()
-    end
-end)
-
-tabs.strength.FastRepToggle:Set(false)
-
-task.spawn(function()
-    while true do
-        tabs.strength.updateRuntime()
-        tabs.strength.calculatePace()
-        task.wait(1)
-    end
-end)
-
-tabs.strength:AddLabel("Reaching Average Speed takes some time!")
-tabs.strength:AddLabel("\nFarming also wont stop if you stop it since its too fast for the Server.")
-
--- Strength Tab (For bad devices)
-
-tabs.strength2.leaderstats = lp.player:WaitForChild("leaderstats")
-tabs.strength2.strength = tabs.strength2.leaderstats:WaitForChild("Strength")
-tabs.strength2.durability = lp.player:WaitForChild("Durability")
-tabs.strength2.running = false
-tabs.strength2.workerActive = false
-tabs.strength2.startedAt = 0
-tabs.strength2.totalElapsed = 0
-tabs.strength2.timerStarted = false
-tabs.strength2.gainedBaselineSet = false
-tabs.strength2.startStrength = tabs.strength2.strength.Value
-tabs.strength2.startDurability = tabs.strength2.durability.Value
-tabs.strength2.calculationInterval = 10
-tabs.strength2.lastCalculationAt = tick()
-tabs.strength2.lastCalculatedStrength = tabs.strength2.strength.Value
-tabs.strength2.lastCalculatedDurability = tabs.strength2.durability.Value
-tabs.strength2.repSpeed = 350
-tabs.strength2.pingControl = true
-tabs.strength2.currentPing = 0
-tabs.strength2.Status = tabs.strength2:AddLabel("Status: Inactive")
-tabs.strength2.Runtime = tabs.strength2:AddLabel("Runtime: 0d 0h 0m 0s")
-tabs.strength2.StrengthStats = tabs.strength2:AddLabel("Strength: " .. formatNumber(tabs.strength2.strength.Value) .. " | Gained: 0")
-tabs.strength2.DurabilityStats = tabs.strength2:AddLabel("Durability: " .. formatNumber(tabs.strength2.durability.Value) .. " | Gained: 0")
-tabs.strength2.StrengthPace = tabs.strength2:AddLabel("Strength Pace: -- / Hour | -- / Day")
-tabs.strength2.DurabilityPace = tabs.strength2:AddLabel("Durability Pace: -- / Hour | -- / Day")
-tabs.strength2.StrengthAverage = tabs.strength2:AddLabel("Strength Average: -- / Hour | -- / Day")
-tabs.strength2.DurabilityAverage = tabs.strength2:AddLabel("Durability Average: -- / Hour | -- / Day")
-tabs.strength2.Status.TextColor3 = Color3.fromRGB(255, 80, 80)
-
-tabs.strength2.updateRuntime = function()
-    tabs.strength2.elapsed = tabs.strength2.totalElapsed
-    if tabs.strength2.running and tabs.strength2.timerStarted then
-        tabs.strength2.elapsed = tabs.strength2.elapsed + tick() - tabs.strength2.startedAt
-    end
-
-    tabs.strength2.Runtime.Text = string.format(
-        "Runtime: %dd %dh %dm %ds",
-        math.floor(tabs.strength2.elapsed / 86400),
-        math.floor((tabs.strength2.elapsed % 86400) / 3600),
-        math.floor((tabs.strength2.elapsed % 3600) / 60),
-        math.floor(tabs.strength2.elapsed % 60)
-    )
-end
-
-tabs.strength2.updateStats = function()
-    tabs.strength2.StrengthStats.Text = "Strength: " .. formatNumber(tabs.strength2.strength.Value)
-        .. " | Gained: " .. formatNumber(tabs.strength2.strength.Value - tabs.strength2.startStrength)
-    tabs.strength2.DurabilityStats.Text = "Durability: " .. formatNumber(tabs.strength2.durability.Value)
-        .. " | Gained: " .. formatNumber(tabs.strength2.durability.Value - tabs.strength2.startDurability)
-end
-
-tabs.strength2.updatePace = function()
-    if not tabs.strength2.running or tabs.strength2.timerStarted then
-        return
-    end
-    if tabs.strength2.strength.Value == tabs.strength2.startStrength
-        and tabs.strength2.durability.Value == tabs.strength2.startDurability then
-        return
-    end
-
-    tabs.strength2.timerStarted = true
-    tabs.strength2.startedAt = tick()
-    tabs.strength2.lastCalculationAt = tick()
-    tabs.strength2.lastCalculatedStrength = tabs.strength2.strength.Value
-    tabs.strength2.lastCalculatedDurability = tabs.strength2.durability.Value
-end
-
-tabs.strength2.calculatePace = function()
-    if not tabs.strength2.running or not tabs.strength2.timerStarted then
-        return
-    end
-
-    tabs.strength2.calculationElapsed = tick() - tabs.strength2.lastCalculationAt
-    if tabs.strength2.calculationElapsed < tabs.strength2.calculationInterval then
-        return
-    end
-
-    tabs.strength2.strengthDelta = tabs.strength2.strength.Value - tabs.strength2.lastCalculatedStrength
-    tabs.strength2.durabilityDelta = tabs.strength2.durability.Value - tabs.strength2.lastCalculatedDurability
-    tabs.strength2.strengthHourlyPace = tabs.strength2.strengthDelta / tabs.strength2.calculationElapsed * 3600
-    tabs.strength2.durabilityHourlyPace = tabs.strength2.durabilityDelta / tabs.strength2.calculationElapsed * 3600
-
-    if tabs.strength2.strengthDelta > 0 then
-        tabs.strength2.StrengthPace.Text = "Strength Pace: " .. formatNumber(tabs.strength2.strengthHourlyPace)
-            .. " / Hour | " .. formatNumber(tabs.strength2.strengthHourlyPace * 24) .. " / Day"
-    end
-    if tabs.strength2.durabilityDelta > 0 then
-        tabs.strength2.DurabilityPace.Text = "Durability Pace: " .. formatNumber(tabs.strength2.durabilityHourlyPace)
-            .. " / Hour | " .. formatNumber(tabs.strength2.durabilityHourlyPace * 24) .. " / Day"
-    end
-
-    tabs.strength2.averageElapsed = tabs.strength2.totalElapsed + tick() - tabs.strength2.startedAt
-    if tabs.strength2.averageElapsed > 0 then
-        tabs.strength2.averageStrengthHourly = (tabs.strength2.strength.Value - tabs.strength2.startStrength)
-            / tabs.strength2.averageElapsed * 3600
-        tabs.strength2.averageDurabilityHourly = (tabs.strength2.durability.Value - tabs.strength2.startDurability)
-            / tabs.strength2.averageElapsed * 3600
-        tabs.strength2.StrengthAverage.Text = "Strength Average: " .. formatNumber(tabs.strength2.averageStrengthHourly)
-            .. " / Hour | " .. formatNumber(tabs.strength2.averageStrengthHourly * 24) .. " / Day"
-        tabs.strength2.DurabilityAverage.Text = "Durability Average: " .. formatNumber(tabs.strength2.averageDurabilityHourly)
-            .. " / Hour | " .. formatNumber(tabs.strength2.averageDurabilityHourly * 24) .. " / Day"
-    end
-
-    tabs.strength2.lastCalculationAt = tick()
-    tabs.strength2.lastCalculatedStrength = tabs.strength2.strength.Value
-    tabs.strength2.lastCalculatedDurability = tabs.strength2.durability.Value
-end
-
-tabs.strength2.networkStats = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]
-
-tabs.strength2.getCurrentPing = function()
-    return tabs.strength2.networkStats:GetValue()
-end
-
-tabs.strength2.getAdaptiveSpeed = function(ping)
-    if ping < 80 then
-        return 500
-    elseif ping < 150 then
-        return 300
-    elseif ping < 250 then
-        return 100
-    end
-    return 50
-end
-
-tabs.strength2.workerLoop = function()
-    tabs.strength2.lastPingUpdate = time()
-    tabs.strength2.currentPing = tabs.strength2.getCurrentPing()
-
-    while tabs.strength2.running do
-        if time() - tabs.strength2.lastPingUpdate > 0.5 then
-            tabs.strength2.currentPing = tabs.strength2.getCurrentPing()
-            tabs.strength2.lastPingUpdate = time()
-        end
-
-        tabs.strength2.repsToFire = tabs.strength2.pingControl
-            and tabs.strength2.getAdaptiveSpeed(tabs.strength2.currentPing)
-            or tabs.strength2.repSpeed
-        tabs.strength2.repsToFire = math.min(tabs.strength2.repsToFire, tabs.strength2.repSpeed)
-        tabs.strength2.delayBetweenBatches = math.clamp(tabs.strength2.currentPing / 2500, 0.001, 0.1)
-
-        tabs.strength2.Status.Text = "Status: Farming | " .. formatNumber(tabs.strength2.repsToFire)
-            .. " reps/batch | " .. formatNumber(tabs.strength2.currentPing) .. " ms"
-        tabs.strength2.Status.TextColor3 = Color3.fromRGB(80, 255, 120)
-
-        for repCount = 1, tabs.strength2.repsToFire do
-            if not tabs.strength2.running then
-                break
+            local originalContainerPos = KeyContainer.Position
+            for i = 1, 4 do
+                KeyContainer.Position = originalContainerPos + UDim2.new(0, (i % 2 == 0 and 5 or -5), 0, 0)
+                wait(0.05)
             end
-            services.muscleEvent:FireServer("rep")
-            if repCount % 500 == 0 then
-                task.wait()
+            KeyContainer.Position = originalContainerPos
+
+            wait(1.5)
+            StatusLabel.Visible = false
+            return
+        end
+
+        isVerifying = true
+        lastClickTime = currentTime
+
+        local inputKey = KeyInput.Text
+
+        if inputKey == "" then
+            StatusLabel.Text = "⚠️ Please enter a key!"
+            StatusLabel.TextColor3 = Color3.fromRGB(255, 217, 0)
+            StatusLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+            StatusLabel.BackgroundTransparency = 1
+            StatusLabel.Visible = true
+
+            local originalInputPos = InputFrame.Position
+            for i = 1, 8 do
+                InputFrame.Position = originalInputPos + UDim2.new(0, (i % 2 == 0 and 10 or -10), 0, 0)
+                wait(0.06)
             end
+            InputFrame.Position = originalInputPos
+
+            wait(2)
+            StatusLabel.Visible = false
+            isVerifying = false
+            return
         end
-        task.wait(tabs.strength2.delayBetweenBatches)
-    end
 
-    tabs.strength2.workerActive = false
-    if tabs.strength2.running then
-        tabs.strength2.startWorker()
-    end
-end
+        if ValidateKey(inputKey, Keys) then
+            StatusLabel.Text = "✅ Key Valid - Loading " .. scriptType .. "..."
+            StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 21)
+            StatusLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+            StatusLabel.BackgroundTransparency = 1
+            StatusLabel.Visible = true
 
-tabs.strength2.startWorker = function()
-    if tabs.strength2.workerActive then
-        return
-    end
-    tabs.strength2.workerActive = true
-    task.spawn(tabs.strength2.workerLoop)
-end
-
-tabs.strength2.strength:GetPropertyChangedSignal("Value"):Connect(function()
-    tabs.strength2.updateStats()
-    tabs.strength2.updatePace()
-end)
-
-tabs.strength2.durability:GetPropertyChangedSignal("Value"):Connect(function()
-    tabs.strength2.updateStats()
-    tabs.strength2.updatePace()
-end)
-
-tabs.strength2:AddTextBox("Rep Speed:", function(inputText)
-    tabs.strength2.speedValue = tonumber(inputText)
-    if tabs.strength2.speedValue then
-        tabs.strength2.repSpeed = math.clamp(math.floor(tabs.strength2.speedValue), 1, 1000)
-    end
-end)
-
-tabs.strength2:AddSwitch("Controlled Speed", function(state)
-    tabs.strength2.pingControl = state
-end):Set(true)
-
-tabs.strength2.FastRepToggle = tabs.strength2:AddSwitch("Fast Rep", function(state)
-    tabs.strength2.running = state
-    if state then
-        if not tabs.strength2.gainedBaselineSet then
-            tabs.strength2.startStrength = tabs.strength2.strength.Value
-            tabs.strength2.startDurability = tabs.strength2.durability.Value
-            tabs.strength2.gainedBaselineSet = true
-        end
-        tabs.strength2.timerStarted = false
-        tabs.strength2.startedAt = 0
-        tabs.strength2.lastCalculationAt = tick()
-        tabs.strength2.lastCalculatedStrength = tabs.strength2.strength.Value
-        tabs.strength2.lastCalculatedDurability = tabs.strength2.durability.Value
-        tabs.strength2.Status.Text = "Status: Starting..."
-        tabs.strength2.Status.TextColor3 = Color3.fromRGB(80, 255, 120)
-        tabs.strength2.startWorker()
-    else
-        if tabs.strength2.timerStarted and tabs.strength2.startedAt > 0 then
-            tabs.strength2.totalElapsed = tabs.strength2.totalElapsed + tick() - tabs.strength2.startedAt
-            tabs.strength2.startedAt = 0
-            tabs.strength2.timerStarted = false
-        end
-        tabs.strength2.Status.Text = tabs.strength2.gainedBaselineSet and "Status: Paused" or "Status: Inactive"
-        tabs.strength2.Status.TextColor3 = tabs.strength2.gainedBaselineSet
-            and Color3.fromRGB(255, 180, 70)
-            or Color3.fromRGB(255, 80, 80)
-        tabs.strength2.updateRuntime()
-    end
-end)
-
-tabs.strength2.FastRepToggle:Set(false)
-
-task.spawn(function()
-    while true do
-        tabs.strength2.updateRuntime()
-        tabs.strength2.calculatePace()
-        task.wait(1)
-    end
-end)
-
-tabs.strength2:AddLabel("For me, 20-40 works the best. Try around!")
-
--- Other Tab
-
-function unequipPets()
-    for _, folder in pairs(lp.player.petsFolder:GetChildren()) do
-        if folder:IsA("Folder") then
-            for _, pet in pairs(folder:GetChildren()) do
-                services.replicatedstorage.rEvents.equipPetEvent:FireServer("unequipPet", pet)
+            if SaveKey and type(writefile) == "function" then
+                pcall(writefile, KeyFileName, inputKey)
             end
-        end
-    end
-    task.wait(0.1)
-end
 
-function equipPetsByName(name)
-    unequipPets()
-    task.wait(0.01)
-    for _, pet in pairs(lp.player.petsFolder.Unique:GetChildren()) do
-        if pet.Name == name then
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", pet)
-        end
-    end
-end
+            playSuccessAnimation()
 
-tabs.other.eggsowned = tabs.other:AddLabel("Protein Eggs: 0")
-tabs.other.eggsowned.TextSize = 14
+            wait(2.5)
+            KeySystemGui:Destroy()
 
-tabs.other.autoEgg = false
-tabs.other.autoShake = false
-tabs.other.autoSpinWheel = false
-tabs.other.eggUsedThisCycle = false
-tabs.other.hidePopups = true
-tabs.other.popupSwitchInitializing = true
-tabs.other.hidePets = false
-tabs.other.savePlayerSizeEvent = services.replicatedstorage.rEvents:WaitForChild("savePlayerSizeEvent")
-tabs.other.showPetsEvent = services.replicatedstorage.rEvents:WaitForChild("showPetsEvent")
-
-
-task.spawn(function()
-    while true do
-        tabs.other.proteinEggCount = 0
-        tabs.other.backpack = lp.player:FindFirstChild("Backpack")
-        if tabs.other.backpack then
-            for _, item in ipairs(tabs.other.backpack:GetChildren()) do
-                if item.Name == "Protein Egg" then
-                    tabs.other.proteinEggCount = tabs.other.proteinEggCount + 1
-                end
-            end
-        end
-        tabs.other.eggsowned.Text = "Protein Eggs: " .. tabs.other.proteinEggCount
-        task.wait(1)
-    end
-end)
-
-tabs.other.x2str = tabs.other:AddLabel("x2 Strength: 00:00")
-tabs.other.x2str.TextSize = 14
-
-function formatTime(seconds)
-    return string.format("%dd %dh %dm %ds", math.floor(seconds / 86400), math.floor((seconds % 86400) / 3600), math.floor((seconds % 3600) / 60), seconds % 60)
-end
-
-task.spawn(function()
-    while true do
-        tabs.other.boostTimersFolder = lp.player:FindFirstChild("boostTimersFolder")
-        tabs.other.boost = tabs.other.boostTimersFolder and tabs.other.boostTimersFolder:FindFirstChild("Protein Egg")
-        tabs.other.seconds = (tabs.other.boost and tabs.other.boost:IsA("IntValue")) and tabs.other.boost.Value or 0
-        tabs.other.x2str.Text = "x2 Strength: " .. formatTime(tabs.other.seconds)
-        task.wait(0.5)
-    end
-end)
-
-function eatEgg()
-    tabs.other.character = lp.player.Character
-    tabs.other.backpack = lp.player:FindFirstChild("Backpack")
-    tabs.other.tool = (tabs.other.character and tabs.other.character:FindFirstChild("Protein Egg")) or (tabs.other.backpack and tabs.other.backpack:FindFirstChild("Protein Egg"))
-    if tabs.other.tool then
-        services.muscleEvent:FireServer("proteinEgg", tabs.other.tool)
-    end
-end
-
-task.spawn(function()
-    while true do
-        if tabs.other.autoEgg then
-            eatEgg()
-            task.wait(0.5)
+            MainScriptCallback(true)
         else
-            task.wait(1)
-        end
-    end
-end)
+            StatusLabel.Text = "❌ Key Invalid - Try again!"
+            StatusLabel.TextColor3 = Color3.fromRGB(230, 7, 7)
+            StatusLabel.BackgroundColor3 = Color3.fromRGB(45, 20, 20)
+            StatusLabel.BackgroundTransparency = 1
+            StatusLabel.Visible = true
 
-tabs.other:AddSwitch("Eat Eggs", function(state)
-    tabs.other.autoEgg = state
-    if state then
-        eatEgg()
-    end
-end)
-
-function eatShake()
-    tabs.other.character = lp.player.Character
-    tabs.other.backpack = lp.player:FindFirstChild("Backpack")
-    tabs.other.tool = (tabs.other.character and tabs.other.character:FindFirstChild("Tropical Shake")) or (tabs.other.backpack and tabs.other.backpack:FindFirstChild("Tropical Shake"))
-    if tabs.other.tool then
-        services.muscleEvent:FireServer("tropicalShake", tabs.other.tool)
-    end
-end
-
-task.spawn(function()
-    while true do
-        if tabs.other.autoShake then
-            eatShake()
-            task.wait(150)
-        else
-            task.wait(1)
-        end
-    end
-end)
-
-tabs.other:AddSwitch("Auto Shake (just to eat them)", function(state)
-    tabs.other.autoShake = state
-    if state then
-        eatShake()
-    end
-end)
-
-tabs.other.spinFortuneWheel = function()
-    tabs.other.spinResult = table.pack(pcall(function()
-        return game:GetService("ReplicatedStorage").rEvents.openFortuneWheelRemote:InvokeServer(
-            "openFortuneWheel",
-            "Fortune Wheel"
-        )
-    end))
-end
-
-tabs.other:AddSwitch("Spin Fortune Wheel", function(bool)
-    _G.AutoSpinWheel = bool
-    
-    if bool then
-        task.spawn(function()
-            tabs.other.rspin = game:GetService("ReplicatedStorage").rEvents.openFortuneWheelRemote
-            tabs.other.chances = game:GetService("ReplicatedStorage").shared.catalogs.fortuneWheelChances["Fortune Wheel"]
-            
-            while _G.AutoSpinWheel do
-                tabs.other.rspin:InvokeServer("openFortuneWheel", tabs.other.chances)
-                task.wait(1)
+            local originalContainerPos = KeyContainer.Position
+            for i = 1, 12 do
+                KeyContainer.Position = originalContainerPos + UDim2.new(0, (i % 2 == 0 and 15 or -15), 0, 0)
+                wait(0.04)
             end
-        end)
+            KeyContainer.Position = originalContainerPos
+
+            TweenService:Create(BorderStroke, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Color = Color3.fromRGB(255, 0, 0), Thickness = 4}):Play()
+            TweenService:Create(BorderStroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Color = Color3.fromRGB(255, 120, 120), Thickness = 3}):Play()
+            wait(0.5)
+            TweenService:Create(BorderStroke, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {Color = PurpleColor, Thickness = 2.5}):Play()
+
+            KeyInput.Text = ""
+            wait(2)
+            StatusLabel.Visible = false
+        end
+
+        isVerifying = false
     end
-end)
+    MainScript.Activated:Connect(function()
+        verifyKey("Pain Private Farm")
+    end)
+    CloseButton.Activated:Connect(function()
+        TweenService:Create(KeyContainer, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+            Size = UDim2.new(0, 0, 0, 0), 
+            BackgroundTransparency = 1,
+            Rotation = 180
+        }):Play()
+        TweenService:Create(BlurBackground, TweenInfo.new(0.5, Enum.EasingStyle.Quad), {BackgroundTransparency = 1}):Play()
+        wait(0.6)
+        KeySystemGui:Destroy()
+    end)
 
+    KeyContainer.Size = UDim2.new(0, 0, 0, 0)
+    KeyContainer.BackgroundTransparency = 1
+    KeyContainer.Rotation = -180
 
-tabs.other.boostItemList = {
-    "Tropical Shake",
-    "Energy Shake",
-    "Protein Bar",
-    "TOUGH Bar",
-    "Protein Shake",
-    "ULTRA Shake",
-    "Energy Bar",
-}
+    TweenService:Create(KeyContainer, TweenInfo.new(1.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 340, 0, 310),
+        BackgroundTransparency = 0,
+        Rotation = 0
+    }):Play()
 
-tabs.other.boostActions = {
-    ["Tropical Shake"] = "tropicalShake",
-    ["Energy Shake"] = "energyShake",
-    ["Protein Bar"] = "proteinBar",
-    ["TOUGH Bar"] = "toughBar",
-    ["Protein Shake"] = "proteinShake",
-    ["ULTRA Shake"] = "ultraShake",
-    ["Energy Bar"] = "energyBar",
-}
+    local elements = {TitleLabel, DescLabel, InputFrame, ButtonsFrame, FooterLabel}
+    for i, element in pairs(elements) do
+        element.Position = element.Position + UDim2.new(0, 0, 0, 50)
+        element.BackgroundTransparency = 1
+        element.Rotation = math.random(-45, 45)
 
-tabs.other.eatAllBoostsRunning = false
+        TweenService:Create(element, TweenInfo.new(0.8 + (i * 0.1), Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = element.Position - UDim2.new(0, 0, 0, 50),
+            Rotation = 0
+        }):Play()
 
-task.spawn(function()
-    while true do
-        if tabs.other.eatAllBoostsRunning then
-            tabs.other.boostItemIndex = 1
-            while tabs.other.boostItemIndex <= #tabs.other.boostItemList do
-                tabs.other.boostItemName = tabs.other.boostItemList[tabs.other.boostItemIndex]
-                tabs.other.character = lp.player.Character
-                tabs.other.backpack = lp.player:FindFirstChild("Backpack")
-                tabs.other.boostTool = (tabs.other.character and tabs.other.character:FindFirstChild(tabs.other.boostItemName))
-                    or (tabs.other.backpack and tabs.other.backpack:FindFirstChild(tabs.other.boostItemName))
+        if element.BackgroundTransparency then
+            TweenService:Create(element, TweenInfo.new(0.6 + (i * 0.1), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                BackgroundTransparency = element.BackgroundTransparency
+            }):Play()
+        end
+    end
 
-                if tabs.other.boostTool then
-                    tabs.other.boostUseIndex = 1
-                    while tabs.other.boostUseIndex <= 10 do
-                        services.muscleEvent:FireServer(tabs.other.boostActions[tabs.other.boostItemName], tabs.other.boostTool)
-                        tabs.other.boostUseIndex = tabs.other.boostUseIndex + 1
-                    end
+    return KeySystemGui
+end
+
+KeySystem:CreateKeySystem({
+    Description = "",
+    Keys = {"Pain", "IsaacOnTop", "Pain"},
+    SaveKey = true,
+    MainScriptCallback = function(success)
+        if success then
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/silencedevs/SilenceScripts/refs/heads/main/Loader/Supported.luau"))()
+
+            getgenv().Get = setmetatable({}, {
+                __index = function(_, serviceName)
+                    return game:GetService(serviceName)
                 end
+            })
 
-                tabs.other.boostItemIndex = tabs.other.boostItemIndex + 1
+            local scriptUrl = supported[game.PlaceId]
+            if scriptUrl then
+                loadstring(game:HttpGet(scriptUrl))()
+            else
+                warn("[Silence]: Game not supported.")
             end
-
-            task.wait(0.1)
-        else
-            task.wait(1)
-        end
     end
-end)
-
-tabs.other:AddSwitch("Eat All Boosts (Expect Lag)", function(state)
-    tabs.other.eatAllBoostsRunning = state
-end):Set(false)
-
-tabs.other:AddSwitch("Hide Pets", function(state)
-    tabs.other.hidePets = state
-    tabs.other.showPetsEvent:FireServer(state and "hidePets" or "showPets")
-end):Set(true)
-
-tabs.other.HidePopupsSwitch = tabs.other:AddSwitch("Hide Popups", function(state)
-    tabs.other.hidePopups = state
-    if not tabs.other.popupSwitchInitializing then
-        tabs.other.savePlayerSizeEvent:FireServer("showPopupsOption")
-    end
-end)
-tabs.other.HidePopupsSwitch:Set(true)
-tabs.other.popupSwitchInitializing = false
-
-
-
-tabs.other.tpE = function(position)
-    tabs.other.character = lp.player.Character or lp.player.CharacterAdded:Wait()
-    tabs.other.hrp = tabs.other.character:WaitForChild("HumanoidRootPart")
-    tabs.other.hrp.CFrame = CFrame.new(position)
-    tabs.other.hrp.AssemblyLinearVelocity = Vector3.zero
-    tabs.other.hrp.AssemblyAngularVelocity = Vector3.zero
-    task.wait(0.4)
-    services.virtualinputmanager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
-    task.wait(0.1)
-    services.virtualinputmanager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
-end
-
-tabs.other:AddButton("Industrial Lift",function()
-    tabs.other.tpE(Vector3.new(-5491.68945, 81.2379913, 4643.85791))
-end)
-
-tabs.other:AddButton("Industrial Squat",function()
-    tabs.other.tpE(Vector3.new(-5217.25049, 89.8445511, 5416.01025))
-end)
-
-
-tabs.other:AddButton("Anti Lag (for bad devices)", function()
-    tabs.other.playerGui = lp.player:WaitForChild("PlayerGui")
-
-    for _, gui in pairs(tabs.other.playerGui:GetChildren()) do
-        if gui:IsA("ScreenGui") then
-            gui:Destroy()
-        end
-    end
-
-    tabs.other.darkenSky = function()
-        for _, v in pairs(services.lighting:GetChildren()) do
-            if v:IsA("Sky") then
-                v:Destroy()
-            end
-        end
-
-        tabs.other.darkSky = Instance.new("Sky")
-        tabs.other.darkSky.Name = "DarkSky"
-        tabs.other.darkSky.SkyboxBk = "rbxassetid://0"
-        tabs.other.darkSky.SkyboxDn = "rbxassetid://0"
-        tabs.other.darkSky.SkyboxFt = "rbxassetid://0"
-        tabs.other.darkSky.SkyboxLf = "rbxassetid://0"
-        tabs.other.darkSky.SkyboxRt = "rbxassetid://0"
-        tabs.other.darkSky.SkyboxUp = "rbxassetid://0"
-        tabs.other.darkSky.Parent = services.lighting
-
-        services.lighting.Brightness = 0
-        services.lighting.ClockTime = 0
-        services.lighting.TimeOfDay = "00:00:00"
-        services.lighting.OutdoorAmbient = Color3.new(0, 0, 0)
-        services.lighting.Ambient = Color3.new(0, 0, 0)
-        services.lighting.FogColor = Color3.new(0, 0, 0)
-        services.lighting.FogEnd = 100
-
-        task.spawn(function()
-            while true do
-                wait(5)
-                if not services.lighting:FindFirstChild("DarkSky") then
-                    tabs.other.darkSky:Clone().Parent = services.lighting
-                end
-                services.lighting.Brightness = 0
-                services.lighting.ClockTime = 0
-                services.lighting.OutdoorAmbient = Color3.new(0, 0, 0)
-                services.lighting.Ambient = Color3.new(0, 0, 0)
-                services.lighting.FogColor = Color3.new(0, 0, 0)
-                services.lighting.FogEnd = 100
-            end
-        end)
-    end
-
-    tabs.other.removeParticleEffects = function()
-        for _, obj in pairs(workspace:GetDescendants()) do
-            if obj:IsA("ParticleEmitter") then
-                obj:Destroy()
-            end
-        end
-    end
-
-    tabs.other.removeLightSources = function()
-        for _, obj in pairs(workspace:GetDescendants()) do
-            if obj:IsA("PointLight") or obj:IsA("SpotLight") or obj:IsA("SurfaceLight") then
-                obj:Destroy()
-            end
-        end
-    end
-
-for _, v in pairs(services.lighting:GetChildren()) do
-    if v:IsA("Atmosphere") then
-        v:Destroy()
-    end
-end
-
-    workspace.Terrain.WaterColor = Color3.new(0, 0, 0)
-    workspace.Terrain.WaterReflectance = 0
-    workspace.Terrain.WaterTransparency = 1
-
-    services.lighting.GlobalShadows = false
-    services.lighting.EnvironmentDiffuseScale = 0
-    services.lighting.EnvironmentSpecularScale = 0
-    services.lighting.ExposureCompensation = -10
-
-    for _, obj in pairs(workspace:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            obj.Color = Color3.new(0, 0, 0)
-            obj.Material = Enum.Material.SmoothPlastic
-            obj.Reflectance = 0
-        end
-    end
-
-    tabs.other.removeParticleEffects()
-    tabs.other.removeLightSources()
-    tabs.other.darkenSky()
-    services.replicatedstorage.shared.assets.ui.strengthFrame:Destroy()
-    services.replicatedstorage.shared.assets.ui.durabilityFrame:Destroy()
-end)
-
-tabs.other:AddButton("Equip Rep Pets", function()
-    for _, folder in pairs(lp.player.petsFolder:GetChildren()) do
-        if folder:IsA("Folder") then
-            for _, pet in pairs(folder:GetChildren()) do
-                services.replicatedstorage.rEvents.equipPetEvent:FireServer("unequipPet", pet)
-            end
-        end
-    end
-    task.wait(0.2)
-
-    tabs.other.omegas = {}
-    tabs.other.swifts = {}
-    tabs.other.hounds = {}
-
-    for _, pet in pairs(lp.player.petsFolder.Unique:GetChildren()) do
-        if pet.Name == "Omega Overlord" then table.insert(tabs.other.omegas, pet)
-        elseif pet.Name == "Swift Samurai" then table.insert(tabs.other.swifts, pet)
-        elseif pet.Name == "Powercore Hound" then table.insert(tabs.other.hounds, pet)
-        end
-    end
-
-    tabs.other.equippedCount = 0
-    tabs.other.currentPercent = 0
-    tabs.other.maxSlots = 9
-
-    for i = #tabs.other.omegas, 1, -1 do
-        if tabs.other.equippedCount < tabs.other.maxSlots and tabs.other.currentPercent < 100 then
-            tabs.other.pet = table.remove(tabs.other.omegas, i)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.other.pet)
-            tabs.other.currentPercent = tabs.other.currentPercent + 20
-            tabs.other.equippedCount = tabs.other.equippedCount + 1
-            task.wait(0.1)
-        end
-    end
-
-    for i = #tabs.other.swifts, 1, -1 do
-        if tabs.other.equippedCount < tabs.other.maxSlots and tabs.other.currentPercent < 100 then
-            tabs.other.pet = table.remove(tabs.other.swifts, i)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.other.pet)
-            tabs.other.currentPercent = tabs.other.currentPercent + 15
-            tabs.other.equippedCount = tabs.other.equippedCount + 1
-            task.wait(0.1)
-        end
-    end
-
-    if tabs.other.currentPercent >= 100 then
-        for i = #tabs.other.hounds, 1, -1 do
-            if tabs.other.equippedCount < tabs.other.maxSlots then
-                tabs.other.pet = table.remove(tabs.other.hounds, i)
-                services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.other.pet)
-                tabs.other.equippedCount = tabs.other.equippedCount + 1
-                task.wait(0.1)
-            end
-        end
-    end
-
-    for i = #tabs.other.omegas, 1, -1 do
-        if tabs.other.equippedCount < tabs.other.maxSlots then
-            tabs.other.pet = table.remove(tabs.other.omegas, i)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.other.pet)
-            tabs.other.equippedCount = tabs.other.equippedCount + 1
-            task.wait(0.1)
-        end
-    end
-
-    for i = #tabs.other.swifts, 1, -1 do
-        if tabs.other.equippedCount < tabs.other.maxSlots then
-            tabs.other.pet = table.remove(tabs.other.swifts, i)
-            services.replicatedstorage.rEvents.equipPetEvent:FireServer("equipPet", tabs.other.pet)
-            tabs.other.equippedCount = tabs.other.equippedCount + 1
-            task.wait(0.1)
-        end
-    end
-end)
-
-tabs.info:Show()
-tabs.info:AddLabel("made by xXThe_PainIsaacXx").TextSize = 17
+end})
