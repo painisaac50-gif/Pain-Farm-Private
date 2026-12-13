@@ -74,8 +74,8 @@ end
 
 library:EnableAntiAFK()
 
-local silence = library:AddWindow("Silence | Fast Farming - " .. greeting(), {
-    main_color = Color3.fromRGB(138, 0, 0),
+local cxlvache = library:AddWindow("CXLVACHE | Private Farming - " .. greeting(), {
+    main_color = Color3.fromRGB(0, 128, 255),
     min_size = Vector2.new(500, 560),
     can_resize = true
 })
@@ -83,25 +83,25 @@ local silence = library:AddWindow("Silence | Fast Farming - " .. greeting(), {
 runtime:Spawn(function()
     while true do
         task.wait(60)
-        silence:SetTitle("Silence | Fast Farming - " .. greeting())
+        cxlvache:SetTitle("CXLVACHE | Private Farming - " .. greeting())
     end
 end)
 
 local tabs = {
-    rebirths = silence:AddTab("Rebirths"),
-    strength = silence:AddTab("Strength"),
-    strength2 = silence:AddTab("Strength (Auto)"),
-    boss = silence:AddTab("Boss"),
-    other = silence:AddTab("Other")
+    rebirths = cxlvache:AddTab("Rebirths"),
+    strength = cxlvache:AddTab("Strength"),
+    strength2 = cxlvache:AddTab("Strength (Auto)"),
+    boss = cxlvache:AddTab("Boss"),
+    other = cxlvache:AddTab("Other")
 }
 
-tabs.customize = silence:AddCustomizeTab()
-tabs.configs, services.configManager = silence:AddConfigTab({Folder = "Silence/Configs/MuscleLegends/Farming"})
-tabs.info = silence:AddTab("Info")
+tabs.customize = cxlvache:AddCustomizeTab()
+tabs.configs, services.configManager = cxlvache:AddConfigTab({Folder = "cxlvache/Configs/MuscleLegends/Farming"})
+tabs.info = cxlvache:AddTab("Info")
 
 tabs.other:Show()
 
-tabs.other.RedactConfigPath = "Silence/MuscleLegendsFarmingConfig.json"
+tabs.other.RedactConfigPath = "cxlvache/MuscleLegendsFarmingConfig.json"
 tabs.other.RedactConfig = {
     RedactName = true,
     RedactStats = true,
@@ -123,8 +123,8 @@ tabs.other.saveRedactConfig = function()
     if type(writefile) ~= "function" then return end
     pcall(function()
         if type(makefolder) == "function"
-            and (type(isfolder) ~= "function" or not isfolder("Silence")) then
-            pcall(makefolder, "Silence")
+            and (type(isfolder) ~= "function" or not isfolder("cxlvache")) then
+            pcall(makefolder, "cxlvache")
         end
         writefile(tabs.other.RedactConfigPath, services.httpservice:JSONEncode(tabs.other.RedactConfig))
     end)
@@ -1754,7 +1754,7 @@ tabs.boss.Webhook = {Queue = {}, Pending = {}, Failed = {}, ChestKeys = setmetat
 tabs.boss.Webhook.Input = tabs.boss:AddTextBox("Discord Webhook URL (optional)", function() end, {clear = false})
 tabs.boss.Webhook.Status = tabs.boss:AddLabel("Webhook: Disabled")
 
-_G.SilenceBossWebhookHistory = _G.SilenceBossWebhookHistory or {Seen = {}, Order = {}}
+_G.CxlvacheBossWebhookHistory = _G.CxlvacheBossWebhookHistory or {Seen = {}, Order = {}}
 
 tabs.boss.webhookUrl = function()
 	local text = tabs.boss.Webhook.Input.Text:match("^%s*(.-)%s*$")
@@ -1787,7 +1787,7 @@ tabs.boss.queueWebhook = function(kind, sequence, content)
 	if not url then return end
 	if not tabs.boss.webhookRequest() then state.Status.Text = "Webhook: HTTP requests unavailable" return end
 	local key = url .. "|" .. game.JobId .. "|" .. kind .. "|" .. tostring(sequence)
-	if state.Pending[key] or state.Failed[key] or _G.SilenceBossWebhookHistory.Seen[key] then return end
+	if state.Pending[key] or state.Failed[key] or _G.CxlvacheBossWebhookHistory.Seen[key] then return end
 	if #state.Queue >= 32 then state.Status.Text = "Webhook: Queue full" return end
 	state.Pending[key] = true
 	table.insert(state.Queue, {Url = url, Key = key, Content = content:sub(1, 2000), Attempts = 0, NextAt = 0})
@@ -1855,7 +1855,7 @@ tabs.boss.processWebhook = function()
 	if not runtime.Alive then return end
 	local code = success and type(response) == "table" and tonumber(response.StatusCode or response.Status)
 	if code and code >= 200 and code < 300 then
-		local history = _G.SilenceBossWebhookHistory
+		local history = _G.CxlvacheBossWebhookHistory
 		history.Seen[item.Key] = true
 		table.insert(history.Order, item.Key)
 		if #history.Order > 200 then history.Seen[table.remove(history.Order, 1)] = nil end
@@ -2742,7 +2742,7 @@ runtime:Defer(function()
     local tabBar = frame.TabSelection.TabButtons
     local layout = tabBar:FindFirstChildOfClass("UIListLayout")
     local padding = frame.AbsoluteSize.X - tabBar.AbsoluteWindowSize.X
-    silence:SetSize(Vector2.new(math.ceil((layout.AbsoluteContentSize.X + padding) / (silence.GetScale and silence:GetScale() or 1)), frame.Size.Y.Offset))
+    silence:SetSize(Vector2.new(math.ceil((layout.AbsoluteContentSize.X + padding) / (cxlvache.GetScale and cxlvache:GetScale() or 1)), frame.Size.Y.Offset))
     if silence.FitToScreen then silence:FitToScreen() end
     tabBar.CanvasPosition = Vector2.zero
 end)
