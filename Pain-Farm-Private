@@ -76,6 +76,7 @@ library:EnableAntiAFK()
 
 local cxlvache = library:AddWindow("CXLVACHE | Private Farming - " .. greeting(), {
     main_color = Color3.fromRGB(0, 128, 255),
+    topbar_color = Color3.fromRGB(0, 128, 255),
     min_size = Vector2.new(500, 560),
     can_resize = true
 })
