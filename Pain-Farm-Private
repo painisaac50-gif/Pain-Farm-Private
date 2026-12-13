@@ -2715,9 +2715,7 @@ end)
 tabs.info:Show()
 tabs.info:AddLabel("Made by CXLVACHE")
 tabs.info:AddLabel("Any issues? Create a Ticket on Discord")
-tabs.info:AddLabel("Official Discord: discord.gg/9eFf93Kg8D")
-tabs.info:AddButton("Copy Invite", function()
-	if type(setclipboard) == "function" and pcall(setclipboard, "https://discord.gg/9eFf93Kg8D") then
+	if type(setclipboard) == "function" and pcall(setclipboard, "https://discord.gg/PqmctJA9") then
 		pcall(function() game.StarterGui:SetCore("SendNotification", {Title = "Link Copied!", Text = "You can continue to Discord now.", Duration = 3}) end)
 	else
 		pcall(function() game.StarterGui:SetCore("SendNotification", {Title = "Error!", Text = "Clipboard not Supported.", Duration = 3}) end)
@@ -2726,9 +2724,7 @@ end)
 tabs.info:AddLabel("")
 tabs.info:AddLabel("Contributors:").TextSize = 17
 tabs.info:AddLabel("- CXLVACHE @isaa1c38")
-tabs.info:AddLabel("- Muki @mukimagdich")
 tabs.info:AddLabel("")
-tabs.info:AddLabel("Silence is Open-Source!")
 tabs.info:AddLabel("")
 tabs.info.VersionLabel = tabs.info:AddLabel("Muscle Legends [V4.4.0]")
 tabs.info.VersionLabel.TextSize = 20
