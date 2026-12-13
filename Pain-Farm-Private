@@ -1,85 +1,8 @@
--- 🔒 WHITELIST
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-
-local whitelist = {
-    [9768841971] = true,
-    [5092801562] = true,
-    [8628137067] = true,
-    [5552463878] = true,
-    [8407811443] = true,
-    [9850883550] = true,
-    [11569640405] = true,
-}
-
-if not whitelist[LocalPlayer.UserId] then
-    warn("⛔ ACCESO DENEGADO: " .. LocalPlayer.Name)
-    return
-end
-
-print("✅ ACCESO PERMITIDO: " .. LocalPlayer.Name)
 
 -[[  
 
     by xXThe_PainIsaacXx
-]]
-local KeySystem = {}
-KeySystem.__index = KeySystem
-
-local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
-local Player = Players.LocalPlayer
-
-local isVerifying = false
-local lastClickTime = 0
-local clickCooldown = 1
-
-local function ValidateKey(inputKey, validKeys)
-    for _, validKey in pairs(validKeys) do
-        if inputKey == validKey then
-            return true
-        end
-    end
-    return false
-end
-
-local function Create(className, properties, parent)
-    local instance = Instance.new(className)
-
-    for property, value in pairs(properties) do
-        instance[property] = value
-    end
-
-    if parent then
-        instance.Parent = parent
-    end
-
-    return instance
-end
-
-function KeySystem:CreateKeySystem(Config)
-    local Title = "Pain Farm"
-    local Description = Config.Description or "Input Key..."
-    local Keys = Config.Keys or {"", "", ""}
-    local MainScriptCallback = Config.MainScriptCallback or function(success) end
-    local SaveKey = Config.SaveKey == true
-    local KeyFileName = Config.KeyFileName or "SilenceKey.txt"
-
-    if SaveKey and type(isfile) == "function" and type(readfile) == "function" then
-        local readSuccess, savedKey = pcall(function()
-            if isfile(KeyFileName) then
-                return readfile(KeyFileName)
-            end
-        end)
-
-        if readSuccess and savedKey and ValidateKey(savedKey, Keys) then
-            MainScriptCallback(true)
-            return
-        end
-    end
-
-    local PurpleColor = Color3.fromRGB(221, 0, 0)
+ local PurpleColor = Color3.fromRGB(221, 0, 0)
     local LightPurple = Color3.fromRGB(201, 0, 0)
     local DarkPurple = Color3.fromRGB(130, 0, 0)
     local AccentPurple = Color3.fromRGB(211, 0, 0)
@@ -94,7 +17,7 @@ function KeySystem:CreateKeySystem(Config)
        (gethui and gethui() or game:GetService("CoreGui")))
 
     local BlurBackground = Create("Frame", {
-        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(20, 10, 35),
         BackgroundTransparency = 0.1,
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 1, 0),
@@ -909,7 +832,7 @@ function KeySystem:CreateKeySystem(Config)
         isVerifying = false
     end
     MainScript.Activated:Connect(function()
-        verifyKey("Pain Private Farm")
+        verifyKey("Main Script")
     end)
     CloseButton.Activated:Connect(function()
         TweenService:Create(KeyContainer, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
@@ -955,7 +878,7 @@ end
 
 KeySystem:CreateKeySystem({
     Description = "",
-    Keys = {"Pain", "IsaacOnTop", "Pain"},
+    Keys = {"sot", "SilenceOnTop", "SOT"},
     SaveKey = true,
     MainScriptCallback = function(success)
         if success then
