@@ -15,6 +15,7 @@ local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/silen
 library:Use(loadstring(game:HttpGet("https://raw.githubusercontent.com/silencedevs/SilenceScripts/refs/heads/main/libraries/eleriumv2/modules/ConfigManager.luau?cache=" .. tostring(os.time()), true))())
 library:Use(loadstring(game:HttpGet("https://raw.githubusercontent.com/silencedevs/SilenceScripts/refs/heads/main/libraries/eleriumv2/modules/Customize.luau?cache=" .. tostring(os.time()), true))())
 local runtime = library.Runtime
+library:SetLogo(rbxassetid://107985428472458")
 
 do
 	local success, executorName = pcall(function()
@@ -2713,7 +2714,7 @@ runtime:Spawn(function()
 end)
 
 tabs.info:Show()
-tabs.info:AddLabel("Made by xyzhenrik")
+tabs.info:AddLabel("Made by CXLVACHE")
 tabs.info:AddLabel("Any issues? Create a Ticket on Discord")
 tabs.info:AddLabel("Official Discord: discord.gg/9eFf93Kg8D")
 tabs.info:AddButton("Copy Invite", function()
@@ -2725,7 +2726,7 @@ tabs.info:AddButton("Copy Invite", function()
 end)
 tabs.info:AddLabel("")
 tabs.info:AddLabel("Contributors:").TextSize = 17
-tabs.info:AddLabel("- Henrik @xyzhenrik")
+tabs.info:AddLabel("- CXLVACHE @isaa1c38")
 tabs.info:AddLabel("- Muki @mukimagdich")
 tabs.info:AddLabel("")
 tabs.info:AddLabel("Silence is Open-Source!")
