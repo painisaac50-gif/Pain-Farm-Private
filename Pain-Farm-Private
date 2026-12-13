@@ -2715,6 +2715,7 @@ end)
 tabs.info:Show()
 tabs.info:AddLabel("Made by CXLVACHE")
 tabs.info:AddLabel("Any issues? Create a Ticket on Discord")
+tabs.info:AddLabel("Official Discord: discord.gg/PqmctJA9")
 	if type(setclipboard) == "function" and pcall(setclipboard, "https://discord.gg/PqmctJA9") then
 		pcall(function() game.StarterGui:SetCore("SendNotification", {Title = "Link Copied!", Text = "You can continue to Discord now.", Duration = 3}) end)
 	else
@@ -2723,6 +2724,7 @@ tabs.info:AddLabel("Any issues? Create a Ticket on Discord")
 end)
 tabs.info:AddLabel("")
 tabs.info:AddLabel("Contributors:").TextSize = 17
+tabs.info:AddLabel("- CXLVACHE @isaa1c38")
 tabs.info:AddLabel("- CXLVACHE @isaa1c38")
 tabs.info:AddLabel("")
 tabs.info:AddLabel("")
